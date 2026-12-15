@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusHub — Lamaran: Papan (Daun)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --ground: #E8EEE3;
+      --ink: #0F1A12;
+      --lime: #B7E22E;
+      --grey: #5B665D;
+      --hairline: #D5DDCF;
+      --step-1: rgba(15, 26, 18, 0.22);
+      --step-2: rgba(15, 26, 18, 0.44);
+      --step-3: rgba(15, 26, 18, 0.72);
+      --step-4: #0F1A12;
+      --hatch: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 3.5px,
+        #0F1A12 3.5px,
+        #0F1A12 5px
+      );
+      --font-display: 'Big Shoulders Display', sans-serif;
+      --font-sans: 'Figtree', sans-serif;
+    }
+
+    *:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 3px;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--ground);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1200px) {
+      .container {
+        padding-left: 32px;
+        padding-right: 32px;
+      }
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--grey); }
+    .prose { max-width: 66ch; }
+
+    .t-200 {
+      font-family: var(--font-display);
+      font-size: 200px;
+      font-weight: 800;
+      line-height: 0.78;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .t-48 {
+      font-family: var(--font-display);
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 0.96;
+    }
+
+    .t-28 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.08;
+    }
+
+    .t-17 {
+      font-size: 17px;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .t-14 {
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .t-12 {
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.4;
+    }
+
+    /* TOP BAR (56px sticky, ground colour, one hairline below) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 56px;
+      background: var(--ground);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .wordmark {
+      font-family: var(--font-sans);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+
+    .topnav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .topnav-link {
+      font-size: 14px;
+      font-weight: 500;
+      color: rgba(15, 26, 18, 0.70);
+      text-decoration: none;
+      padding: 4px 0;
+      border-bottom: 3px solid transparent;
+    }
+
+    .topnav-link:hover {
+      color: var(--ink);
+    }
+
+    .topnav-link.active {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--ink);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      padding: 4px;
+      cursor: pointer;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn:hover { opacity: 0.7; }
+
+    /* BUTTONS & LINKS */
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 12px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: opacity 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-sm {
+      padding: 8px 14px;
+    }
+
+    .btn-primary {
+      background: var(--lime);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+
+    .btn-outline-ink {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-outline-ink:hover { background: rgba(15, 26, 18, 0.06); }
+
+    .btn-outline-light {
+      background: transparent;
+      color: var(--ground);
+      border-color: var(--ground);
+    }
+
+    .btn-outline-light:hover { background: rgba(232, 238, 227, 0.08); }
+
+    .text-link {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid var(--ink);
+      padding: 0 0 2px 0;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      width: fit-content;
+    }
+
+    .text-link-12 {
+      font-size: 12px;
+      padding: 0 0 1px 0;
+    }
+
+    .text-link:hover { opacity: 0.72; }
+
+    /* A. HERO (full-bleed edge to edge) */
+    .hero-band {
+      width: 100%;
+      background: var(--ink);
+      color: var(--ground);
+      padding: 44px 0;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 32px;
+      align-items: end;
+    }
+
+    .hero-left {
+      grid-column: span 4;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hero-num {
+      color: var(--lime);
+    }
+
+    .hero-right {
+      grid-column: span 8;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding-bottom: 4px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    /* MAIN CONTENT (56px section spacing) */
+    .main-sections {
+      padding: 40px 0 88px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 56px;
+    }
+
+    /* B. TAB ROW */
+    .tab-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .tab-list {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .tab-btn {
+      font-family: var(--font-sans);
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--grey);
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 10px 0;
+      margin-bottom: -2px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--ink);
+    }
+
+    .tab-controls {
+      display: flex;
+      align-items: flex-end;
+      gap: 20px;
+      padding-bottom: 8px;
+    }
+
+    .search-input {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid var(--ink);
+      border-radius: 0;
+      padding: 4px 0;
+      width: 220px;
+    }
+
+    .search-input::placeholder {
+      color: var(--grey);
+    }
+
+    .search-input:focus {
+      outline: none;
+    }
+
+    .portal-select {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid var(--ink);
+      border-radius: 0;
+      padding: 4px 16px 4px 0;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%230F1A12' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 2px center;
+    }
+
+    /* C. BOARD (5 columns, 24px gutters, NO cards, NO column backgrounds) */
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 24px;
+      align-items: start;
+    }
+
+    .board-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+
+    .board-col-target {
+      outline: 2px dashed var(--ink);
+      outline-offset: 8px;
+    }
+
+    .drop-target-label {
+      position: absolute;
+      top: -28px;
+      left: -8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--ground);
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+
+    .col-head {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 8px;
+    }
+
+    .col-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* 4-step stage track (12px dots) */
+    .stage-track {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 18px;
+    }
+
+    .stage-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--grey);
+      background: transparent;
+      flex-shrink: 0;
+    }
+
+    .stage-dot.filled {
+      background: var(--ink);
+      border-color: var(--ink);
+    }
+
+    /* Hollow hatched mark for Ditolak */
+    .mark-hatched {
+      width: 16px;
+      height: 16px;
+      border: 1.5px solid var(--ink);
+      background: var(--hatch);
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .col-entries {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .entry-row {
+      border-top: 1px solid var(--hairline);
+      padding: 14px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .entry-row:last-child {
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    /* Dragged state: 2px ink outline, offset 4px up and right, no shadow */
+    .entry-row.is-dragged {
+      position: relative;
+      z-index: 10;
+      border: 2px solid var(--ink);
+      background: var(--ground);
+      padding: 12px;
+      transform: translate(4px, -4px);
+    }
+
+    .entry-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .entry-company {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    .grip-handle {
+      flex-shrink: 0;
+      color: var(--grey);
+      margin-top: 2px;
+      cursor: grab;
+    }
+
+    .entry-note {
+      color: var(--ink);
+      line-height: 1.45;
+      margin-top: 2px;
+    }
+
+    .deadline-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .deadline-sq {
+      width: 10px;
+      height: 10px;
+      background: var(--lime);
+      border: 1.5px solid var(--ink);
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .entry-links {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 6px;
+    }
+
+    /* D. LINTASAN LAMARAN */
+    .lintasan-section {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 32px;
+      align-items: start;
+      padding-top: 8px;
+    }
+
+    .lintasan-margin {
+      grid-column: span 3;
+    }
+
+    .lintasan-body {
+      grid-column: span 9;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .ribbon-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ribbon-track-wrap {
+      position: relative;
+      padding-top: 22px;
+    }
+
+    .ribbon-cells {
+      display: grid;
+      grid-template-columns: repeat(62, minmax(0, 1fr));
+      gap: 3px;
+      align-items: end;
+      width: 100%;
+    }
+
+    .day-cell {
+      width: 100%;
+      height: 28px;
+      border-radius: 2px;
+      position: relative;
+    }
+
+    .day-0 {
+      background: transparent;
+      border: 1px solid #BFC9B8;
+    }
+
+    .day-1 { background: var(--step-1); }
+    .day-2 { background: var(--step-2); }
+    .day-3 { background: var(--step-3); }
+    .day-4 { background: var(--step-4); }
+
+    .day-today,
+    .day-finish {
+      background: var(--lime);
+      border: 2px solid var(--ink);
+    }
+
+    .cell-tag {
+      position: absolute;
+      bottom: 32px;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .cell-tag-left {
+      right: 0;
+    }
+
+    .cell-tag-right {
+      left: 0;
+    }
+
+    .ribbon-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .ribbon-months {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 12px;
+      color: var(--grey);
+    }
+
+    .ribbon-legend {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--grey);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* HORIZONTAL FUNNEL */
+    .funnel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 640px;
+    }
+
+    .funnel-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .funnel-bar-track {
+      width: 100%;
+      height: 12px;
+      border-left: 1.5px solid var(--ink);
+      background: transparent;
+    }
+
+    .funnel-bar-fill {
+      height: 100%;
+      background: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <!-- SLIM STICKY TOP BAR (56px, ground colour, one hairline below) -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="topbar-left">
+        <a href="#" class="wordmark">FocusHub</a>
+        <nav class="topnav" aria-label="Navigasi utama">
+          <a href="#" class="topnav-link">Beranda</a>
+          <a href="#" class="topnav-link">Kuis CPNS</a>
+          <a href="#" class="topnav-link">Roadmap QA</a>
+          <a href="#" class="topnav-link active" aria-current="page">Lamaran</a>
+          <a href="#" class="topnav-link">Perpustakaan</a>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="btn btn-outline-ink btn-sm">Mode fokus</button>
+        <span class="t-14 tabular">Streak 11 hari</span>
+        <button type="button" class="icon-btn" aria-label="Ganti tema">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+            <circle cx="9" cy="9" r="3.5"/>
+            <path d="M9 1.5V3.2M9 14.8V16.5M1.5 9H3.2M14.8 9H16.5M3.7 3.7L4.9 4.9M13.1 13.1L14.3 14.3M14.3 3.7L13.1 4.9M4.9 13.1L3.7 14.3"/>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" aria-label="Pengaturan">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+            <circle cx="9" cy="9" r="2.6"/>
+            <path d="M9 1.8L10.3 3.4L12.4 2.9L12.9 4.9L14.9 5.5L14.3 7.5L16 9L14.3 10.5L14.9 12.5L12.9 13.1L12.4 15.1L10.3 14.6L9 16.2L7.7 14.6L5.6 15.1L5.1 13.1L3.1 12.5L3.7 10.5L2 9L3.7 7.5L3.1 5.5L5.1 4.9L5.6 2.9L7.7 3.4L9 1.8Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- A. HERO (full-bleed edge to edge) -->
+  <section class="hero-band" aria-label="Jadwal wawancara terdekat">
+    <div class="container">
+      <div class="hero-grid">
+        <div class="hero-left">
+          <div class="t-200 hero-num tabular">2</div>
+          <p class="t-17 tabular">hari lagi wawancara, Rabu 16 Des</p>
+        </div>
+        <div class="hero-right">
+          <h1 class="t-48">Demo Katalon dan API testing untuk PT Teknologi Nusantara</h1>
+          <p class="t-17 prose">Posisi QA Automation Engineer, lamaran via LinkedIn.</p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary">Tambah lamaran</button>
+            <button type="button" class="btn btn-outline-light">Buka lamaran ini</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN CONTENT (centered in 1120px column) -->
+  <main class="container main-sections">
+    <!-- B. TAB ROW -->
+    <div class="tab-row">
+      <div class="tab-list" role="tablist" aria-label="Tampilan lamaran">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true">Papan</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false">Tabel</button>
+      </div>
+      <div class="tab-controls">
+        <input type="search" class="search-input" placeholder="Cari perusahaan atau posisi" aria-label="Cari perusahaan atau posisi" />
+        <select class="portal-select" aria-label="Filter portal lowongan">
+          <option value="all">Semua portal</option>
+          <option value="linkedin">LinkedIn</option>
+          <option value="glints">Glints</option>
+          <option value="jobstreet">JobStreet</option>
+          <option value="kalibrr">Kalibrr</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- C. BOARD (5 columns, 16px gutters, no cards) -->
+    <section class="board-grid" aria-label="Papan tahap lamaran">
+      <!-- COLUMN 1: APPLIED (6) -->
+      <div class="board-col">
+        <div class="col-head">
+          <div class="col-title-row">
+            <h2 class="t-28">Applied</h2>
+            <span class="t-17 tabular">6</span>
+          </div>
+          <div class="stage-track" aria-label="Tahap 1 dari 4">
+            <span class="stage-dot filled"></span>
+            <span class="stage-dot"></span>
+            <span class="stage-dot"></span>
+            <span class="stage-dot"></span>
+          </div>
+        </div>
+
+        <div class="col-entries">
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Kreasi Digital Nusantara</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">QA Engineer</span>
+            <span class="t-12 muted tabular">LinkedIn, 1 hari lalu</span>
+            <p class="t-12 entry-note">Fokus pengujian regresi web dan mobile.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Amanah Teknologi</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">Junior QA Automation</span>
+            <span class="t-12 muted tabular">Glints, 2 hari lalu</span>
+            <p class="t-12 entry-note">Butuh pengalaman Katalon Studio dasar.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Nusantara Logistik</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">Software Tester</span>
+            <span class="t-12 muted tabular">JobStreet, 4 hari lalu</span>
+            <p class="t-12 entry-note">Pengujian manual API dan aplikasi kurir.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Solusi Pembayaran</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">QA Analyst</span>
+            <span class="t-12 muted tabular">Kalibrr, 5 hari lalu</span>
+            <p class="t-12 entry-note">Menunggu tinjauan portofolio skrip.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Media Interaktif</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">Quality Assurance</span>
+            <span class="t-12 muted tabular">LinkedIn, 6 hari lalu</span>
+            <p class="t-12 entry-note">Tim produk aplikasi berita harian.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Karya Sistem Indonesia</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">Junior SDET</span>
+            <span class="t-12 muted tabular">Glints, 8 hari lalu</span>
+            <p class="t-12 entry-note">Memakai Java dan Selenium atau Katalon.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- COLUMN 2: TES (3) -->
+      <div class="board-col">
+        <div class="col-head">
+          <div class="col-title-row">
+            <h2 class="t-28">Tes</h2>
+            <span class="t-17 tabular">3</span>
+          </div>
+          <div class="stage-track" aria-label="Tahap 2 dari 4">
+            <span class="stage-dot filled"></span>
+            <span class="stage-dot filled"></span>
+            <span class="stage-dot"></span>
+            <span class="stage-dot"></span>
+          </div>
+        </div>
+
+        <div class="col-entries">
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">Bank Digital Mandiri</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">SDET</span>
+            <span class="t-12 muted tabular">LinkedIn, 4 hari lalu</span>
+            <p class="t-12 entry-note">Tes tulis API REST dan skenario SQL.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+
+          <article class="entry-row is-dragged" aria-label="Sedang diseret: PT FinTech Sejahtera">
+            <div class="entry-top">
+              <span class="entry-company">PT FinTech Sejahtera</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">QA Automation</span>
+            <span class="t-12 muted tabular">Kalibrr, 6 hari lalu</span>
+            <p class="t-12 entry-note">Tugas rumah membuat skrip login Katalon.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Edukasi Cerdas</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">QA Engineer</span>
+            <span class="t-12 muted tabular">Glints, 9 hari lalu</span>
+            <p class="t-12 entry-note">Batas kirim hasil tes Jumat sore.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- COLUMN 3: WAWANCARA (2) — Target column with 2px dashed ink outline -->
+      <div class="board-col board-col-target" aria-label="Target pindah tahap: Wawancara">
+        <span class="drop-target-label">Lepas untuk pindah ke Wawancara</span>
+        <div class="col-head">
+          <div class="col-title-row">
+            <h2 class="t-28">Wawancara</h2>
+            <span class="t-17 tabular">2</span>
+          </div>
+          <div class="stage-track" aria-label="Tahap 3 dari 4">
+            <span class="stage-dot filled"></span>
+            <span class="stage-dot filled"></span>
+            <span class="stage-dot filled"></span>
+            <span class="stage-dot"></span>
+          </div>
+        </div>
+
+        <div class="col-entries">
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Teknologi Nusantara</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">QA Automation Engineer</span>
+            <span class="t-12 muted tabular">LinkedIn, 3 hari lalu</span>
+            <p class="t-12 entry-note">Siapkan demo Katalon dan API testing.</p>
+            <div class="deadline-line">
+              <span class="deadline-sq" aria-hidden="true"></span>
+              <span>Rabu 16 Des</span>
+            </div>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Niaga Cepat</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">QA Manual dan Automation</span>
+            <span class="t-12 muted tabular">JobStreet, 7 hari lalu</span>
+            <p class="t-12 entry-note">Wawancara teknis dengan lead QA.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- COLUMN 4: OFFERING (1) -->
+      <div class="board-col">
+        <div class="col-head">
+          <div class="col-title-row">
+            <h2 class="t-28">Offering</h2>
+            <span class="t-17 tabular">1</span>
+          </div>
+          <div class="stage-track" aria-label="Tahap 4 dari 4">
+            <span class="stage-dot filled"></span>
+            <span class="stage-dot filled"></span>
+            <span class="stage-dot filled"></span>
+            <span class="stage-dot filled"></span>
+          </div>
+        </div>
+
+        <div class="col-entries">
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Sentra Data</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">Junior QA Engineer</span>
+            <span class="t-12 muted tabular">LinkedIn, 12 hari lalu</span>
+            <p class="t-12 entry-note">Surat penawaran diterima via surel.</p>
+            <div class="deadline-line">
+              <span class="deadline-sq" aria-hidden="true"></span>
+              <span>Batas balas 18 Des</span>
+            </div>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- COLUMN 5: DITOLAK (2) — Hollow hatched mark only, no repeated label -->
+      <div class="board-col">
+        <div class="col-head">
+          <div class="col-title-row">
+            <h2 class="t-28">Ditolak</h2>
+            <span class="t-17 tabular">2</span>
+          </div>
+          <div class="stage-track" aria-label="Status ditolak">
+            <span class="mark-hatched" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="col-entries">
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Bintang Ritel</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">QA Specialist</span>
+            <span class="t-12 muted tabular">JobStreet, 14 hari lalu</span>
+            <p class="t-12 entry-note">Kandidat dipilih lebih senior di CI/CD.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+
+          <article class="entry-row">
+            <div class="entry-top">
+              <span class="entry-company">PT Artha Mikro</span>
+              <svg class="grip-handle" width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+                <circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/>
+                <circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/>
+                <circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/>
+              </svg>
+            </div>
+            <span class="t-14">Software Quality Engineer</span>
+            <span class="t-12 muted tabular">LinkedIn, 18 hari lalu</span>
+            <p class="t-12 entry-note">Posisi ditutup karena perubahan kuota.</p>
+            <div class="entry-links">
+              <button type="button" class="text-link text-link-12">Pindah tahap</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- D. LINTASAN LAMARAN -->
+    <section class="lintasan-section" aria-label="Lintasan lamaran">
+      <div class="lintasan-margin">
+        <h2 class="t-28">Lintasan lamaran</h2>
+      </div>
+      <div class="lintasan-body">
+        <h3 class="t-28 tabular">Dari 14 lamaran, 3 sampai wawancara dan 1 sudah offering</h3>
+
+        <div class="ribbon-wrap">
+          <div class="ribbon-track-wrap">
+            <div id="lamaran-ribbon" class="ribbon-cells" aria-label="Aktivitas lamaran 60 hari terakhir"></div>
+          </div>
+          <div class="ribbon-footer">
+            <div class="ribbon-months" aria-label="Rentang bulan">
+              <span>Okt</span>
+              <span>Nov</span>
+              <span>Des</span>
+            </div>
+            <div class="ribbon-legend" aria-label="Legenda intensitas harian">
+              <span class="legend-swatch day-0" aria-hidden="true"></span>
+              <span>0,</span>
+              <span class="legend-swatch day-1" aria-hidden="true"></span>
+              <span>1,</span>
+              <span class="legend-swatch day-2" aria-hidden="true"></span>
+              <span>2,</span>
+              <span class="legend-swatch day-3" aria-hidden="true"></span>
+              <span>3,</span>
+              <span class="legend-swatch day-4" aria-hidden="true"></span>
+              <span>4+ lamaran per hari</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="funnel-list" aria-label="Corong tahap lamaran">
+          <div class="funnel-row">
+            <span class="t-14 tabular" style="font-weight: 600;">Dilamar 14</span>
+            <div class="funnel-bar-track">
+              <div class="funnel-bar-fill" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <div class="funnel-row">
+            <span class="t-14 tabular" style="font-weight: 600;">Sampai tes 6 (43%)</span>
+            <div class="funnel-bar-track">
+              <div class="funnel-bar-fill" style="width: 43%;"></div>
+            </div>
+          </div>
+
+          <div class="funnel-row">
+            <span class="t-14 tabular" style="font-weight: 600;">Sampai wawancara 3 (21%)</span>
+            <div class="funnel-bar-track">
+              <div class="funnel-bar-fill" style="width: 21%;"></div>
+            </div>
+          </div>
+
+          <div class="funnel-row">
+            <span class="t-14 tabular" style="font-weight: 600;">Offering 1 (7%)</span>
+            <div class="funnel-bar-track">
+              <div class="funnel-bar-fill" style="width: 7%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="text-link">Lihat angka</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // 60-day application ribbon: 59 past days + today (lime), then 1 empty future day + 16 Des finish-line (lime)
+      var intensities = [
+        0, 0, 1, 0, 0, 1, 0, 0, 0, 2,
+        0, 1, 0, 0, 1, 0, 2, 0, 0, 1,
+        0, 0, 1, 0, 2, 1, 0, 0, 1, 0,
+        2, 0, 1, 0, 0, 3, 1, 0, 2, 0,
+        0, 1, 2, 0, 3, 1, 0, 0, 2, 1,
+        0, 3, 2, 0, 1, 4, 1, 0, 2
+      ];
+      var ribbon = document.getElementById('lamaran-ribbon');
+      if (!ribbon) return;
+
+      intensities.forEach(function (lvl) {
+        var el = document.createElement('span');
+        el.className = 'day-cell day-' + lvl;
+        ribbon.appendChild(el);
+      });
+
+      // Today (cell 60)
+      var today = document.createElement('span');
+      today.className = 'day-cell day-today';
+      var todayTag = document.createElement('span');
+      todayTag.className = 'cell-tag cell-tag-left';
+      todayTag.textContent = 'Hari ini';
+      today.appendChild(todayTag);
+      ribbon.appendChild(today);
+
+      // Tomorrow (15 Des)
+      var tomorrow = document.createElement('span');
+      tomorrow.className = 'day-cell day-0';
+      ribbon.appendChild(tomorrow);
+
+      // Two cells later: Wawancara, 16 Des
+      var finish = document.createElement('span');
+      finish.className = 'day-cell day-finish';
+      var finishTag = document.createElement('span');
+      finishTag.className = 'cell-tag cell-tag-right tabular';
+      finishTag.textContent = 'Wawancara, 16 Des';
+      finish.appendChild(finishTag);
+      ribbon.appendChild(finish);
+    })();
+  </script>
+</body>
+</html>

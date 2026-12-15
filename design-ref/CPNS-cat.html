@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusHub — Mode Ujian (Daun)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --ground: #E8EEE3;
+      --ink: #0F1A12;
+      --lime: #B7E22E;
+      --grey: #7A857C;
+      --hairline: #D5DDCF;
+      --hatch: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 3.5px,
+        #0F1A12 3.5px,
+        #0F1A12 5px
+      );
+      --hatch-soft: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 3.5px,
+        rgba(15, 26, 18, 0.35) 3.5px,
+        rgba(15, 26, 18, 0.35) 5px
+      );
+      --font-display: 'Big Shoulders Display', sans-serif;
+      --font-sans: 'Figtree', sans-serif;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--ground);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--grey); }
+
+    .t-48 {
+      font-family: var(--font-display);
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 0.94;
+    }
+
+    .t-28 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.05;
+    }
+
+    .t-17 {
+      font-size: 17px;
+      font-weight: 400;
+      line-height: 1.6;
+    }
+
+    .t-14 {
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.5;
+    }
+
+    .t-12 {
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.4;
+    }
+
+    /* BUTTONS & LINKS */
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 11px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 2px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--lime);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-outline:hover { background: rgba(15, 26, 18, 0.05); }
+
+    .text-link {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid var(--ink);
+      padding: 0 0 2px 0;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      width: fit-content;
+    }
+
+    /* HEADER (64px, ground colour, hairline below) */
+    .exam-header {
+      height: 64px;
+      width: 100%;
+      background: var(--ground);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+    }
+
+    .header-inner {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .timer-block {
+      background: var(--ink);
+      color: var(--ground);
+      padding: 6px 14px;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .timer-val {
+      color: var(--lime);
+    }
+
+    .timer-block.urgent {
+      background: var(--lime);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+    }
+
+    .timer-block.urgent .timer-val {
+      color: var(--ink);
+    }
+
+    /* BODY: 8 columns question, 4 columns navigator */
+    .exam-body {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 40px 40px 64px 40px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 48px;
+      align-items: start;
+    }
+
+    /* QUESTION COLUMN (8 cols) */
+    .question-col {
+      grid-column: span 8;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .q-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .q-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .q-num-line {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .hatch-sq {
+      width: 12px;
+      height: 12px;
+      border: 1.5px solid var(--ink);
+      background-image: var(--hatch);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .q-prompt {
+      max-width: 68ch;
+    }
+
+    /* FIVE OPTION ROWS A-E */
+    .options-list {
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--hairline);
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+
+    .option-row:last-child { border-bottom: none; }
+
+    .option-row:hover {
+      background: rgba(15, 26, 18, 0.04);
+    }
+
+    .option-row.selected {
+      background: var(--ink);
+      color: var(--ground);
+    }
+
+    .option-letter {
+      width: 40px;
+      height: 40px;
+      border: 1.5px solid var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .option-row.selected .option-letter {
+      border-color: var(--ground);
+      color: var(--ground);
+    }
+
+    /* BOTTOM NAV */
+    .q-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding-top: 8px;
+    }
+
+    .q-footer-btns {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .shortcut-hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    /* NAVIGATOR COLUMN (4 cols, no card, left hairline only) */
+    .nav-col {
+      grid-column: span 4;
+      border-left: 1px solid var(--hairline);
+      padding-left: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .nav-tab {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--grey);
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 0 0 10px 0;
+      margin-bottom: -1px;
+      cursor: pointer;
+    }
+
+    .nav-tab.active {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--ink);
+    }
+
+    /* Grid of 28x28 cells, 8 columns, 4px gap */
+    .nav-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 28px);
+      gap: 4px;
+    }
+
+    .q-cell {
+      width: 28px;
+      height: 28px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 0;
+    }
+
+    .q-cell.dijawab {
+      background: var(--ink);
+      color: var(--ground);
+      border: 1px solid var(--ink);
+    }
+
+    .q-cell.ragu {
+      background-color: var(--ground);
+      background-image: var(--hatch-soft);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+    }
+
+    .q-cell.kosong {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--hairline);
+    }
+
+    .q-cell.current {
+      outline: 3px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding-top: 4px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+    }
+
+    .leg-box {
+      width: 14px;
+      height: 14px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .leg-box.dijawab { background: var(--ink); }
+    .leg-box.ragu {
+      border: 1.5px solid var(--ink);
+      background-image: var(--hatch);
+    }
+    .leg-box.kosong {
+      border: 1px solid var(--grey);
+      background: transparent;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER (64px, ground colour, hairline below) -->
+  <header class="exam-header">
+    <div class="header-inner">
+      <div class="header-left">
+        <span class="t-28">TKP</span>
+        <span class="t-14">Latihan TKP, 10 soal</span>
+      </div>
+
+      <div class="header-right">
+        <div class="timer-block" aria-label="Sisa waktu 78 menit 42 detik">
+          <span class="t-28 timer-val tabular">78:42</span>
+          <span class="t-12">sisa waktu</span>
+        </div>
+        <button type="button" class="btn btn-primary">Selesai dan kirim (34/110)</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- BODY: 8 columns question, 4 columns navigator -->
+  <main class="exam-body">
+
+    <!-- QUESTION COLUMN (8 cols) -->
+    <section class="question-col">
+      <div class="q-header">
+        <div class="q-title-group">
+          <div class="q-num-line">
+            <h1 class="t-48 tabular">Soal 7</h1>
+            <span class="t-14 muted tabular">dari 110</span>
+          </div>
+          <span class="t-14">TKP, Pelayanan publik</span>
+        </div>
+
+        <button type="button" id="ragu-btn" class="btn btn-outline">
+          <span class="hatch-sq" aria-hidden="true"></span>
+          <span>Tandai ragu</span>
+        </button>
+      </div>
+
+      <p class="t-17 q-prompt">
+        Anda bertugas di loket perizinan. Seorang warga marah karena berkasnya ditolak akibat kurang satu lampiran yang tidak tertulis di papan informasi. Antrean di belakangnya mulai panjang. Yang Anda lakukan adalah...
+      </p>
+
+      <div class="options-list" id="options-list" role="radiogroup" aria-label="Pilihan jawaban">
+        <div class="option-row" data-key="A" role="radio" aria-checked="false">
+          <span class="option-letter t-28">A</span>
+          <span class="t-17">Meminta warga menunggu sampai antrean selesai, lalu menjelaskan.</span>
+        </div>
+        <div class="option-row selected" data-key="B" role="radio" aria-checked="true">
+          <span class="option-letter t-28">B</span>
+          <span class="t-17">Menenangkan warga, menjelaskan lampiran yang kurang, lalu mencatat usulan pembaruan papan informasi untuk atasan.</span>
+        </div>
+        <div class="option-row" data-key="C" role="radio" aria-checked="false">
+          <span class="option-letter t-28">C</span>
+          <span class="t-17">Meminta rekan menggantikan Anda melayani warga tersebut.</span>
+        </div>
+        <div class="option-row" data-key="D" role="radio" aria-checked="false">
+          <span class="option-letter t-28">D</span>
+          <span class="t-17">Menunjukkan aturan tertulis dan meminta warga melengkapinya besok.</span>
+        </div>
+        <div class="option-row" data-key="E" role="radio" aria-checked="false">
+          <span class="option-letter t-28">E</span>
+          <span class="t-17">Menjelaskan bahwa kesalahan ada pada warga karena tidak membaca syarat.</span>
+        </div>
+      </div>
+
+      <div class="q-footer">
+        <div class="q-footer-btns">
+          <button type="button" class="btn btn-outline">Sebelumnya</button>
+          <button type="button" class="btn btn-outline">Selanjutnya</button>
+        </div>
+        <p class="shortcut-hint">Tekan A sampai E untuk menjawab, panah kiri dan kanan untuk pindah soal.</p>
+      </div>
+    </section>
+
+    <!-- NAVIGATOR COLUMN (4 cols, no card, left hairline only) -->
+    <aside class="nav-col">
+      <div class="t-17 tabular" style="font-weight: 700;">Navigasi soal, 34 dari 110 terjawab</div>
+
+      <div class="nav-tabs" role="tablist" aria-label="Filter subtes soal">
+        <button type="button" class="nav-tab active" role="tab" aria-selected="true">Semua</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false">TWK</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false">TIU</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false">TKP</button>
+      </div>
+
+      <div class="nav-grid" id="nav-grid" aria-label="Daftar 110 soal"></div>
+
+      <div class="legend-row">
+        <span class="legend-item"><span class="leg-box dijawab"></span>Dijawab</span>
+        <span class="legend-item"><span class="leg-box ragu"></span>Ragu</span>
+        <span class="legend-item"><span class="leg-box kosong"></span>Kosong</span>
+      </div>
+
+      <a href="#" class="text-link">Batalkan dan kembali</a>
+    </aside>
+
+  </main>
+
+  <script>
+    (function () {
+      // Build 110 cells: 34 dijawab, a few ragu, rest kosong; current = 7
+      var raguSet = { 4: true, 19: true, 28: true };
+      var answeredSet = {};
+      for (var a = 1; a <= 34; a++) {
+        answeredSet[a] = true;
+      }
+      // Make sure raguSet items are ragu instead of dijawab, and add 35,36,37 so total dijawab = 34
+      delete answeredSet[4];
+      delete answeredSet[19];
+      delete answeredSet[28];
+      answeredSet[35] = true;
+      answeredSet[36] = true;
+      answeredSet[37] = true;
+
+      var grid = document.getElementById('nav-grid');
+      if (grid) {
+        var frag = document.createDocumentFragment();
+        for (var i = 1; i <= 110; i++) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          var state = raguSet[i] ? 'ragu' : (answeredSet[i] ? 'dijawab' : 'kosong');
+          btn.className = 'q-cell ' + state + (i === 7 ? ' current' : '');
+          btn.textContent = i;
+          frag.appendChild(btn);
+        }
+        grid.appendChild(frag);
+      }
+
+      // Interactive option selection
+      var opts = document.querySelectorAll('#options-list .option-row');
+      function selectOpt(key) {
+        opts.forEach(function (row) {
+          var match = row.getAttribute('data-key') === key;
+          row.classList.toggle('selected', match);
+          row.setAttribute('aria-checked', match ? 'true' : 'false');
+        });
+      }
+      opts.forEach(function (row) {
+        row.addEventListener('click', function () {
+          selectOpt(row.getAttribute('data-key'));
+        });
+      });
+      document.addEventListener('keydown', function (e) {
+        var k = e.key.toUpperCase();
+        if (['A', 'B', 'C', 'D', 'E'].indexOf(k) !== -1) {
+          selectOpt(k);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

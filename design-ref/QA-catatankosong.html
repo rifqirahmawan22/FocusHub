@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusHub — Belajar QA: Catatan Kosong (Daun)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --ground: #E8EEE3;
+      --ink: #0F1A12;
+      --lime: #B7E22E;
+      --katalon: #1F5A3A;
+      --grey: #7A857C;
+      --hairline: #D5DDCF;
+      --font-display: 'Big Shoulders Display', sans-serif;
+      --font-sans: 'Figtree', sans-serif;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--ground);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+    }
+
+    .btn.btn-outline-ink {
+      background: transparent;
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+    }
+
+    .btn.btn-outline-ink:hover { background: rgba(15, 26, 18, 0.06); }
+
+    .btn.btn-sm {
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    /* TOP BAR (56px, on ground, no border) */
+    .topbar {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 40px;
+    }
+
+    .wordmark {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      height: 56px;
+    }
+
+    .nav-tab {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--grey);
+      text-decoration: none;
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      border-bottom: 3px solid transparent;
+      padding-top: 3px;
+    }
+
+    .nav-tab.active {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--ink);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      color: var(--ink);
+      cursor: pointer;
+      border-radius: 6px;
+    }
+
+    .icon-btn:hover { background: rgba(15, 26, 18, 0.06); }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding-left: 40px;
+      padding-right: 40px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--grey); }
+    .prose { max-width: 66ch; }
+
+    .t-200 {
+      font-family: var(--font-display);
+      font-size: 200px;
+      font-weight: 800;
+      line-height: 0.78;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .t-48 {
+      font-family: var(--font-display);
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 0.96;
+    }
+
+    .t-28 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.08;
+    }
+
+    .t-17 {
+      font-size: 17px;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .t-14 {
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.5;
+    }
+
+    .t-12 {
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.4;
+    }
+
+    /* BUTTONS & LINKS */
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 12px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: opacity 140ms ease, background-color 140ms ease;
+      width: fit-content;
+    }
+
+    .btn-primary {
+      background: var(--lime);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+
+    .btn-outline-light {
+      background: transparent;
+      color: var(--ground);
+      border-color: var(--ground);
+    }
+
+    .btn-outline-light:hover { background: rgba(232, 238, 227, 0.08); }
+
+    .text-link {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid var(--ink);
+      padding: 0 0 2px 0;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      width: fit-content;
+    }
+
+    .text-link-sm {
+      font-size: 12px;
+      padding: 0 0 1px 0;
+    }
+
+    .text-link:hover { opacity: 0.72; }
+
+    /* A. HERO */
+    .hero-band {
+      width: 100%;
+      background: var(--ink);
+      color: var(--ground);
+      padding: 44px 0;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 32px;
+      align-items: end;
+    }
+
+    .hero-left {
+      grid-column: span 4;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hero-num {
+      color: var(--lime);
+    }
+
+    .hero-right {
+      grid-column: span 8;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding-bottom: 4px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    /* MAIN CONTENT SECTIONS */
+    .main-sections {
+      padding: 56px 0 80px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 56px;
+    }
+
+    /* B. LINTASAN MATERI */
+    .ribbon-section {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    .ribbon-margin {
+      grid-column: span 3;
+    }
+
+    .ribbon-content {
+      grid-column: span 9;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ribbon-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .ribbon-track {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: nowrap;
+    }
+
+    .ribbon-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ribbon-cells {
+      display: flex;
+      gap: 2px;
+    }
+
+    .seg-cell {
+      width: 8px;
+      height: 28px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .seg-filled {
+      background: var(--katalon);
+    }
+
+    .seg-hollow {
+      background: transparent;
+      border: 1.5px solid #B6C2B0;
+    }
+
+    .ribbon-readiness {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .katalon-text {
+      color: var(--katalon);
+    }
+
+    /* C. TWO-COLUMN BODY */
+    .body-columns {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: 56px;
+      align-items: start;
+    }
+
+    .col-left {
+      grid-column: span 5;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .col-right {
+      grid-column: span 7;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+
+    /* CURRICULUM MODULES */
+    .module-list {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .module-block {
+      border-top: 1px solid var(--hairline);
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .module-block:last-child {
+      border-bottom: 1px solid var(--hairline);
+      padding-bottom: 16px;
+    }
+
+    .module-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .module-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .module-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+      text-align: right;
+    }
+
+    .status-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mark-solid-sm {
+      width: 14px;
+      height: 14px;
+      background: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .module-topics {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topic-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 0 12px 12px;
+      border-top: 1px solid var(--hairline);
+      border-left: 3px solid transparent;
+      margin-left: -12px;
+      cursor: pointer;
+    }
+
+    .topic-row.selected {
+      border-left-color: var(--ink);
+    }
+
+    .topic-row-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .topic-row-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topic-title {
+      font-size: 17px;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    .topic-row.selected .topic-title {
+      font-weight: 700;
+    }
+
+    .topic-row.done .topic-title {
+      color: var(--grey);
+      text-decoration: line-through;
+    }
+
+    .topic-row.done .topic-desc {
+      color: var(--grey);
+    }
+
+    .topic-notes-count {
+      flex-shrink: 0;
+      color: var(--grey);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .checkbox-btn {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      border: 2px solid var(--ink);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      border-radius: 0;
+    }
+
+    .checkbox-btn.checked {
+      background: var(--ink);
+    }
+
+    /* RIGHT DETAIL PANEL */
+    .detail-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      padding-bottom: 24px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .detail-header-text {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 58ch;
+    }
+
+    .empty-notes {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 16px 0;
+      max-width: 54ch;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- TOP BAR (56px, on ground, no border) -->
+  <header class="topbar container">
+    <div class="topbar-left">
+      <a href="#" class="wordmark">FocusHub</a>
+      <nav class="nav-tabs" aria-label="Navigasi utama">
+        <a href="#" class="nav-tab">Beranda</a>
+        <a href="#" class="nav-tab">Kuis CPNS</a>
+        <a href="#" class="nav-tab active" aria-current="page">Roadmap QA</a>
+        <a href="#" class="nav-tab">Lamaran</a>
+        <a href="#" class="nav-tab">Perpustakaan</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="btn btn-outline-ink btn-sm">Mode fokus</button>
+      <span class="t-14 tabular">Streak 11 hari</span>
+      <button type="button" class="icon-btn" aria-label="Ganti tema">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+      <button type="button" class="icon-btn" aria-label="Pengaturan">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+      <!-- A. HERO -->
+      <section class="hero-band" aria-label="Ringkasan kesiapan QA">
+        <div class="container">
+          <div class="hero-grid">
+            <div class="hero-left">
+              <div class="t-200 hero-num tabular">32</div>
+              <p class="t-17 tabular">hari menuju target siap kerja, 15 Jan 2027</p>
+            </div>
+            <div class="hero-right">
+              <h1 class="t-48 tabular">9 dari 17 materi selesai, sisa 8 dalam 32 hari</h1>
+              <p class="t-17 prose">Modul 4 sedang berjalan: Groovy scripting dan custom keywords.</p>
+              <div class="hero-actions">
+                <button type="button" class="btn btn-primary">Tambah catatan</button>
+                <button type="button" class="btn btn-outline-light">Mode fokus</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main class="container main-sections">
+        <!-- B. LINTASAN MATERI -->
+        <section class="ribbon-section" aria-label="Lintasan materi">
+          <div class="ribbon-margin">
+            <h2 class="t-28">Lintasan materi</h2>
+          </div>
+          <div class="ribbon-content">
+            <div class="ribbon-row">
+              <div class="ribbon-track" aria-label="Progres 17 materi dalam 6 modul">
+                <div class="ribbon-group">
+                  <div class="ribbon-cells">
+                    <span class="seg-cell seg-filled"></span>
+                    <span class="seg-cell seg-filled"></span>
+                    <span class="seg-cell seg-filled"></span>
+                  </div>
+                  <span class="t-12 muted tabular">Modul 1</span>
+                </div>
+                <div class="ribbon-group">
+                  <div class="ribbon-cells">
+                    <span class="seg-cell seg-filled"></span>
+                    <span class="seg-cell seg-filled"></span>
+                    <span class="seg-cell seg-filled"></span>
+                  </div>
+                  <span class="t-12 muted tabular">Modul 2</span>
+                </div>
+                <div class="ribbon-group">
+                  <div class="ribbon-cells">
+                    <span class="seg-cell seg-filled"></span>
+                    <span class="seg-cell seg-filled"></span>
+                    <span class="seg-cell seg-hollow"></span>
+                  </div>
+                  <span class="t-12 muted tabular">Modul 3</span>
+                </div>
+                <div class="ribbon-group">
+                  <div class="ribbon-cells">
+                    <span class="seg-cell seg-filled"></span>
+                    <span class="seg-cell seg-hollow"></span>
+                    <span class="seg-cell seg-hollow"></span>
+                  </div>
+                  <span class="t-12 muted tabular">Modul 4</span>
+                </div>
+                <div class="ribbon-group">
+                  <div class="ribbon-cells">
+                    <span class="seg-cell seg-hollow"></span>
+                    <span class="seg-cell seg-hollow"></span>
+                    <span class="seg-cell seg-hollow"></span>
+                  </div>
+                  <span class="t-12 muted tabular">Modul 5</span>
+                </div>
+                <div class="ribbon-group">
+                  <div class="ribbon-cells">
+                    <span class="seg-cell seg-hollow"></span>
+                    <span class="seg-cell seg-hollow"></span>
+                  </div>
+                  <span class="t-12 muted tabular">Modul 6</span>
+                </div>
+              </div>
+
+              <div class="ribbon-readiness">
+                <span class="t-14">Kesiapan kerja</span>
+                <span class="t-48 katalon-text tabular">53%</span>
+              </div>
+            </div>
+            <p class="t-12 muted tabular">9 dari 17 materi selesai.</p>
+          </div>
+        </section>
+
+        <!-- C. TWO-COLUMN BODY -->
+        <section class="body-columns" aria-label="Kurikulum dan status catatan kosong">
+          <!-- LEFT: KURIKULUM (5 cols) -->
+          <div class="col-left">
+            <h2 class="t-28">Kurikulum</h2>
+
+            <div class="module-list">
+              <!-- Modul 1 (collapsed, complete) -->
+              <div class="module-block">
+                <div class="module-header">
+                  <div class="module-title-group">
+                    <span class="t-14 muted tabular">Modul 1</span>
+                    <span class="t-17" style="font-weight: 700;">QA Fundamentals dan Test Design</span>
+                  </div>
+                  <div class="module-meta">
+                    <span class="t-14 tabular">3 dari 3 selesai</span>
+                    <div class="status-inline">
+                      <span class="mark-solid-sm" aria-hidden="true">
+                        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                          <path d="M2 5.2L4.1 7.3L8.2 2.8" stroke="#E8EEE3" stroke-width="1.8" stroke-linecap="square"/>
+                        </svg>
+                      </span>
+                      <span class="t-14" style="font-weight: 600;">Selesai</span>
+                      <button type="button" class="text-link text-link-sm">Buka</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Modul 2 (collapsed, complete) -->
+              <div class="module-block">
+                <div class="module-header">
+                  <div class="module-title-group">
+                    <span class="t-14 muted tabular">Modul 2</span>
+                    <span class="t-17" style="font-weight: 700;">Katalon Studio dan WebUI Dasar</span>
+                  </div>
+                  <div class="module-meta">
+                    <span class="t-14 tabular">3 dari 3 selesai</span>
+                    <div class="status-inline">
+                      <span class="mark-solid-sm" aria-hidden="true">
+                        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                          <path d="M2 5.2L4.1 7.3L8.2 2.8" stroke="#E8EEE3" stroke-width="1.8" stroke-linecap="square"/>
+                        </svg>
+                      </span>
+                      <span class="t-14" style="font-weight: 600;">Selesai</span>
+                      <button type="button" class="text-link text-link-sm">Buka</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Modul 3 (expanded) -->
+              <div class="module-block">
+                <div class="module-header">
+                  <div class="module-title-group">
+                    <span class="t-14 muted tabular">Modul 3</span>
+                    <span class="t-17" style="font-weight: 700;">Object Repository dan Dynamic Locators</span>
+                  </div>
+                  <div class="module-meta">
+                    <span class="t-14 tabular">2 dari 3 selesai</span>
+                  </div>
+                </div>
+
+                <div class="module-topics">
+                  <div class="topic-row done">
+                    <button type="button" class="checkbox-btn checked" aria-label="Tandai XPath Axes dan CSS Selector stabil" aria-pressed="true">
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                        <path d="M2.2 6.2L4.8 8.8L9.8 3.2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square"/>
+                      </svg>
+                    </button>
+                    <div class="topic-row-body">
+                      <div class="topic-row-top">
+                        <span class="topic-title">XPath Axes dan CSS Selector stabil</span>
+                      </div>
+                      <p class="t-14 topic-desc">Menulis selektor tahan perubahan DOM memakai sibling dan attribute.</p>
+                    </div>
+                  </div>
+
+                  <div class="topic-row done">
+                    <button type="button" class="checkbox-btn checked" aria-label="Tandai Parameterized Test Objects" aria-pressed="true">
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                        <path d="M2.2 6.2L4.8 8.8L9.8 3.2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square"/>
+                      </svg>
+                    </button>
+                    <div class="topic-row-body">
+                      <div class="topic-row-top">
+                        <span class="topic-title">Parameterized Test Objects</span>
+                      </div>
+                      <p class="t-14 topic-desc">Mengirim variabel ke objek repositori saat eksekusi skrip.</p>
+                    </div>
+                  </div>
+
+                  <div class="topic-row">
+                    <button type="button" class="checkbox-btn" aria-label="Tandai Handling iframe, alert, dan new tab" aria-pressed="false"></button>
+                    <div class="topic-row-body">
+                      <div class="topic-row-top">
+                        <span class="topic-title">Handling iframe, alert, dan new tab</span>
+                        <span class="t-12 topic-notes-count">2 catatan</span>
+                      </div>
+                      <p class="t-14 topic-desc">Berpindah konteks frame, jendela baru, dan dialog konfirmasi.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Modul 4 (expanded) -->
+              <div class="module-block">
+                <div class="module-header">
+                  <div class="module-title-group">
+                    <span class="t-14 muted tabular">Modul 4</span>
+                    <span class="t-17" style="font-weight: 700;">Groovy Scripting dan Custom Keywords</span>
+                  </div>
+                  <div class="module-meta">
+                    <span class="t-14 tabular">1 dari 3 selesai</span>
+                  </div>
+                </div>
+
+                <div class="module-topics">
+                  <div class="topic-row done">
+                    <button type="button" class="checkbox-btn checked" aria-label="Tandai Script mode dan variabel Groovy" aria-pressed="true">
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                        <path d="M2.2 6.2L4.8 8.8L9.8 3.2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square"/>
+                      </svg>
+                    </button>
+                    <div class="topic-row-body">
+                      <div class="topic-row-top">
+                        <span class="topic-title">Script mode dan variabel Groovy</span>
+                      </div>
+                      <p class="t-14 topic-desc">Mengatur alur kondisional, perulangan, dan GlobalVariable.</p>
+                    </div>
+                  </div>
+
+                  <!-- SELECTED EMPTY TOPIC -->
+                  <div class="topic-row selected" aria-current="true">
+                    <button type="button" class="checkbox-btn" aria-label="Tandai Membuat custom keywords" aria-pressed="false"></button>
+                    <div class="topic-row-body">
+                      <div class="topic-row-top">
+                        <span class="topic-title">Membuat custom keywords</span>
+                      </div>
+                      <p class="t-14 topic-desc">Membungkus aksi berulang dengan anotasi @Keyword agar rapi.</p>
+                    </div>
+                  </div>
+
+                  <div class="topic-row">
+                    <button type="button" class="checkbox-btn" aria-label="Tandai Failure handling dan test listeners" aria-pressed="false"></button>
+                    <div class="topic-row-body">
+                      <div class="topic-row-top">
+                        <span class="topic-title">Failure handling dan test listeners</span>
+                      </div>
+                      <p class="t-14 topic-desc">Menangkap tangkapan layar otomatis sebelum dan sesudah test case.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Modul 5 (collapsed) -->
+              <div class="module-block">
+                <div class="module-header">
+                  <div class="module-title-group">
+                    <span class="t-14 muted tabular">Modul 5</span>
+                    <span class="t-17" style="font-weight: 700;">Data-Driven dan API Testing</span>
+                  </div>
+                  <div class="module-meta">
+                    <span class="t-14 tabular">0 dari 3 selesai</span>
+                    <button type="button" class="text-link text-link-sm">Buka</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Modul 6 (collapsed) -->
+              <div class="module-block">
+                <div class="module-header">
+                  <div class="module-title-group">
+                    <span class="t-14 muted tabular">Modul 6</span>
+                    <span class="t-17" style="font-weight: 700;">Git, CI/CD dan Reporting</span>
+                  </div>
+                  <div class="module-meta">
+                    <span class="t-14 tabular">0 dari 2 selesai</span>
+                    <button type="button" class="text-link text-link-sm">Buka</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: EMPTY STATE FOR TOPIC WITH NO NOTES (7 cols) -->
+          <div class="col-right">
+            <div class="detail-header">
+              <div class="detail-header-text">
+                <span class="t-14 muted">Modul 4: Groovy Scripting dan Custom Keywords</span>
+                <h2 class="t-28">Membuat custom keywords</h2>
+                <p class="t-17 prose">Membungkus aksi berulang dengan anotasi @Keyword agar rapi.</p>
+              </div>
+            </div>
+
+            <div class="empty-notes">
+              <h3 class="t-28">Belum ada catatan</h3>
+              <p class="t-17 prose">Tambahkan catatan setelah latihan di Katalon Studio: hasil test case, atau error yang sudah Anda pecahkan.</p>
+              <button type="button" class="btn btn-primary">Tambah catatan</button>
+            </div>
+          </div>
+        </section>
+      </main>
+</body>
+</html>

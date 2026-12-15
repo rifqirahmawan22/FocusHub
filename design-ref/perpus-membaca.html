@@ -1,0 +1,1253 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusHub — Perpustakaan: Pembaca PDF (Daun)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&amp;family=Figtree:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <style data-stitch-css-vh="22cf6677974193cb===
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --ground: #E8EEE3;
+      --ink: #0F1A12;
+      --lime: #B7E22E;
+      --grey: #7A857C;
+      --hairline: #D5DDCF;
+      --paper: #FFFFFF;
+      --font-display: &#39;Big Shoulders Display&#39;, sans-serif;
+      --font-sans: &#39;Figtree&#39;, sans-serif;
+      --font-serif: Georgia, &#39;Times New Roman&#39;, serif;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--ground);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1200px) {
+      .container {
+        padding-left: 32px;
+        padding-right: 32px;
+      }
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--grey); }
+    .prose { max-width: 66ch; }
+
+    .t-28 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.08;
+    }
+
+    .t-17 { font-size: 17px; font-weight: 400; line-height: 1.45; }
+    .t-14 { font-size: 14px; font-weight: 400; line-height: 1.45; }
+    .t-12 { font-size: 12px; font-weight: 400; line-height: 1.4; }
+
+    /* TOP BAR (56px sticky) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 56px;
+      background: var(--ground);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .wordmark {
+      font-family: var(--font-sans);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+
+    .topnav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .topnav-link {
+      font-size: 14px;
+      font-weight: 500;
+      color: rgba(15, 26, 18, 0.70);
+      text-decoration: none;
+      padding: 4px 0;
+      border-bottom: 3px solid transparent;
+    }
+
+    .topnav-link:hover { color: var(--ink); }
+
+    .topnav-link.active {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--ink);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      padding: 4px;
+      cursor: pointer;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* BUTTONS &amp; LINKS */
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 12px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+      width: fit-content;
+    }
+
+    .btn-sm { padding: 8px 14px; }
+
+    .btn-primary {
+      background: var(--lime);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-outline-ink {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .text-link {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid var(--ink);
+      padding: 0 0 1px 0;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      width: fit-content;
+      white-space: nowrap;
+    }
+
+    .text-link-14 {
+      font-size: 14px;
+      padding: 0 0 2px 0;
+    }
+
+    .text-link-grey {
+      color: var(--grey);
+      border-bottom-color: var(--grey);
+      font-weight: 500;
+    }
+
+    .text-ctrl {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .text-ctrl.active-tab {
+      border-bottom: 3px solid var(--ink);
+      padding-bottom: 3px;
+    }
+
+    /* READER HEADER: two-tier calm editorial bar (identity + utility strip) */
+    .reader-header {
+      background: var(--ground);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .reader-title-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 32px;
+      padding: 20px 0 18px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .reader-id {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--grey);
+      text-decoration: none;
+      width: fit-content;
+    }
+
+    .back-link:hover { color: var(--ink); }
+
+    .reader-title-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .reader-target {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+      padding-bottom: 2px;
+    }
+
+    .reader-target-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    .seg-bar-5 {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .seg-cell {
+      width: 10px;
+      height: 24px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .seg-filled { background: var(--ink); }
+    .seg-hollow { background: transparent; border: 1.5px solid #B6C2B0; }
+
+    /* TIER 2: UTILITY CONTROL STRIP (44px) */
+    .reader-controls {
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .ctrl-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--hairline);
+    }
+
+    .page-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .page-btn {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      padding: 4px 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .page-btn:hover { opacity: 0.7; }
+
+    .page-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .page-input {
+      width: 36px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid var(--ink);
+      border-radius: 0;
+      padding: 2px 0;
+    }
+
+    .zoom-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-btn {
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .step-btn:hover { border-color: var(--ink); }
+
+    .ctrl-tab {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--grey);
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      height: 46px;
+      padding: 3px 2px 0 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .ctrl-tab:hover { color: var(--ink); }
+
+    .ctrl-tab.active-tab {
+      color: var(--ink);
+      border-bottom-color: var(--ink);
+    }
+
+    /* READER BODY: 8 cols stage + 4 cols notes, separated by one hairline */
+    .reader-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      min-height: calc(100vh - 120px);
+    }
+
+    .stage-col {
+      grid-column: span 8;
+      padding: 36px 36px 64px 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    /* PLAIN PAPER-WHITE PDF SHEET (no shadow, 1px hairline border) */
+    .pdf-sheet {
+      width: 100%;
+      max-width: 640px;
+      background: var(--paper);
+      border: 1px solid var(--hairline);
+      padding: 56px 56px 64px 56px;
+      color: #1A1A1A;
+      font-family: var(--font-serif);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .pdf-header-line {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      color: #666666;
+      border-bottom: 1px solid #E5E5E5;
+      padding-bottom: 8px;
+    }
+
+    .pdf-h2 {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #111111;
+      margin-top: 4px;
+    }
+
+    .pdf-p {
+      font-size: 15px;
+      line-height: 1.72;
+      text-align: justify;
+      color: #222222;
+    }
+
+    .pdf-question {
+      margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid #E5E5E5;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pdf-options {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 14.5px;
+      line-height: 1.55;
+      padding-left: 4px;
+    }
+
+    /* NOTES COLUMN (4 cols, separated by left hairline) */
+    .notes-col {
+      grid-column: span 4;
+      border-left: 1px solid var(--hairline);
+      padding: 36px 0 64px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .notes-head {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .flat-textarea {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid var(--ink);
+      border-radius: 0;
+      padding: 6px 2px;
+      resize: vertical;
+    }
+
+    .flat-textarea::placeholder { color: var(--grey); }
+
+    .notes-list {
+      display: flex;
+      flex-direction: column;
+      margin-top: 8px;
+    }
+
+    .note-item {
+      border-top: 1px solid var(--hairline);
+      padding: 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .note-item:last-child {
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .note-item-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  ">
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --ground: #E8EEE3;
+      --ink: #0F1A12;
+      --lime: #B7E22E;
+      --grey: #7A857C;
+      --hairline: #D5DDCF;
+      --paper: #FFFFFF;
+      --font-display: 'Big Shoulders Display', sans-serif;
+      --font-sans: 'Figtree', sans-serif;
+      --font-serif: Georgia, 'Times New Roman', serif;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--ground);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1200px) {
+      .container {
+        padding-left: 32px;
+        padding-right: 32px;
+      }
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--grey); }
+    .prose { max-width: 66ch; }
+
+    .t-28 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.08;
+    }
+
+    .t-17 { font-size: 17px; font-weight: 400; line-height: 1.45; }
+    .t-14 { font-size: 14px; font-weight: 400; line-height: 1.45; }
+    .t-12 { font-size: 12px; font-weight: 400; line-height: 1.4; }
+
+    /* TOP BAR (56px sticky) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 56px;
+      background: var(--ground);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .wordmark {
+      font-family: var(--font-sans);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+
+    .topnav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .topnav-link {
+      font-size: 14px;
+      font-weight: 500;
+      color: rgba(15, 26, 18, 0.70);
+      text-decoration: none;
+      padding: 4px 0;
+      border-bottom: 3px solid transparent;
+    }
+
+    .topnav-link:hover { color: var(--ink); }
+
+    .topnav-link.active {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--ink);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      padding: 4px;
+      cursor: pointer;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* BUTTONS & LINKS */
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 12px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+      width: fit-content;
+    }
+
+    .btn-sm { padding: 8px 14px; }
+
+    .btn-primary {
+      background: var(--lime);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-outline-ink {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .text-link {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid var(--ink);
+      padding: 0 0 1px 0;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      width: fit-content;
+      white-space: nowrap;
+    }
+
+    .text-link-14 {
+      font-size: 14px;
+      padding: 0 0 2px 0;
+    }
+
+    .text-link-grey {
+      color: var(--grey);
+      border-bottom-color: var(--grey);
+      font-weight: 500;
+    }
+
+    .text-ctrl {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .text-ctrl.active-tab {
+      border-bottom: 3px solid var(--ink);
+      padding-bottom: 3px;
+    }
+
+    /* READER HEADER: two-tier calm editorial bar (identity + utility strip) */
+    .reader-header {
+      background: var(--ground);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .reader-title-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 32px;
+      padding: 20px 0 18px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .reader-id {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--grey);
+      text-decoration: none;
+      width: fit-content;
+    }
+
+    .back-link:hover { color: var(--ink); }
+
+    .reader-title-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .reader-target {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+      padding-bottom: 2px;
+    }
+
+    .reader-target-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    .seg-bar-5 {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .seg-cell {
+      width: 10px;
+      height: 24px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .seg-filled { background: var(--ink); }
+    .seg-hollow { background: transparent; border: 1.5px solid #B6C2B0; }
+
+    /* TIER 2: UTILITY CONTROL STRIP (44px) */
+    .reader-controls {
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .ctrl-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--hairline);
+    }
+
+    .page-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .page-btn {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      padding: 4px 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .page-btn:hover { opacity: 0.7; }
+
+    .page-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .page-input {
+      width: 36px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid var(--ink);
+      border-radius: 0;
+      padding: 2px 0;
+    }
+
+    .zoom-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-btn {
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .step-btn:hover { border-color: var(--ink); }
+
+    .ctrl-tab {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--grey);
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      height: 46px;
+      padding: 3px 2px 0 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .ctrl-tab:hover { color: var(--ink); }
+
+    .ctrl-tab.active-tab {
+      color: var(--ink);
+      border-bottom-color: var(--ink);
+    }
+
+    /* READER BODY: 8 cols stage + 4 cols notes, separated by one hairline */
+    .reader-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      min-height: calc(1024px - 120px);
+    }
+
+    .stage-col {
+      grid-column: span 8;
+      padding: 36px 36px 64px 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    /* PLAIN PAPER-WHITE PDF SHEET (no shadow, 1px hairline border) */
+    .pdf-sheet {
+      width: 100%;
+      max-width: 640px;
+      background: var(--paper);
+      border: 1px solid var(--hairline);
+      padding: 56px 56px 64px 56px;
+      color: #1A1A1A;
+      font-family: var(--font-serif);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .pdf-header-line {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      color: #666666;
+      border-bottom: 1px solid #E5E5E5;
+      padding-bottom: 8px;
+    }
+
+    .pdf-h2 {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #111111;
+      margin-top: 4px;
+    }
+
+    .pdf-p {
+      font-size: 15px;
+      line-height: 1.72;
+      text-align: justify;
+      color: #222222;
+    }
+
+    .pdf-question {
+      margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid #E5E5E5;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pdf-options {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 14.5px;
+      line-height: 1.55;
+      padding-left: 4px;
+    }
+
+    /* NOTES COLUMN (4 cols, separated by left hairline) */
+    .notes-col {
+      grid-column: span 4;
+      border-left: 1px solid var(--hairline);
+      padding: 36px 0 64px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .notes-head {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .flat-textarea {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid var(--ink);
+      border-radius: 0;
+      padding: 6px 2px;
+      resize: vertical;
+    }
+
+    .flat-textarea::placeholder { color: var(--grey); }
+
+    .notes-list {
+      display: flex;
+      flex-direction: column;
+      margin-top: 8px;
+    }
+
+    .note-item {
+      border-top: 1px solid var(--hairline);
+      padding: 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .note-item:last-child {
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .note-item-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <!-- SLIM STICKY TOP BAR -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="topbar-left">
+        <a href="#" class="wordmark">FocusHub</a>
+        <nav class="topnav" aria-label="Navigasi utama">
+          <a href="#" class="topnav-link">Beranda</a>
+          <a href="#" class="topnav-link">Kuis CPNS</a>
+          <a href="#" class="topnav-link">Roadmap QA</a>
+          <a href="#" class="topnav-link">Lamaran</a>
+          <a href="#" class="topnav-link active" aria-current="page">Perpustakaan</a>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="btn btn-outline-ink btn-sm">Mode fokus</button>
+        <span class="t-14 tabular">Streak 11 hari</span>
+        <button type="button" class="icon-btn" aria-label="Ganti tema">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+            <circle cx="9" cy="9" r="3.5"></circle>
+            <path d="M9 1.5V3.2M9 14.8V16.5M1.5 9H3.2M14.8 9H16.5M3.7 3.7L4.9 4.9M13.1 13.1L14.3 14.3M14.3 3.7L13.1 4.9M4.9 13.1L3.7 14.3"></path>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" aria-label="Pengaturan">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+            <circle cx="9" cy="9" r="2.6"></circle>
+            <path d="M9 1.8L10.3 3.4L12.4 2.9L12.9 4.9L14.9 5.5L14.3 7.5L16 9L14.3 10.5L14.9 12.5L12.9 13.1L12.4 15.1L10.3 14.6L9 16.2L7.7 14.6L5.6 15.1L5.1 13.1L3.1 12.5L3.7 10.5L2 9L3.7 7.5L3.1 5.5L5.1 4.9L5.6 2.9L7.7 3.4L9 1.8Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- READER HEADER: two-tier calm editorial bar -->
+  <section class="reader-header" aria-label="Kontrol pembaca PDF">
+    <div class="container">
+      <!-- Tier 1: Document identity & focus target -->
+      <div class="reader-title-row">
+        <div class="reader-id">
+          <a href="#" class="back-link">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">
+              <path d="M10 3L5 8L10 13"></path>
+            </svg>
+            <span>Kembali ke perpustakaan</span>
+          </a>
+          <div class="reader-title-line">
+            <h1 class="t-28">Kumpulan Soal SKD CPNS 2024</h1>
+            <span class="t-12 muted tabular">Penanda otomatis aktif · Halaman 199 dari 412</span>
+          </div>
+        </div>
+
+        <div class="reader-target">
+          <div class="reader-target-meta">
+            <span class="t-14 tabular" style="font-weight: 600;">3 dari 5 halaman</span>
+            <span class="t-12 muted">Target fokus hari ini</span>
+          </div>
+          <div class="seg-bar-5" aria-label="3 dari 5 halaman target hari ini">
+            <span class="seg-cell seg-filled"></span>
+            <span class="seg-cell seg-filled"></span>
+            <span class="seg-cell seg-filled"></span>
+            <span class="seg-cell seg-hollow"></span>
+            <span class="seg-cell seg-hollow"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tier 2: Utility control strip -->
+      <div class="reader-controls">
+        <div class="ctrl-group">
+          <div class="page-ctrl">
+            <button type="button" class="page-btn">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">
+                <path d="M10 3L5 8L10 13"></path>
+              </svg>
+              <span>Sebelumnya</span>
+            </button>
+            <span class="ctrl-divider" aria-hidden="true"></span>
+            <div class="page-status">
+              <span class="t-12 muted">Hal.</span>
+              <input type="text" class="page-input" value="199" aria-label="Halaman saat ini">
+              <span class="t-12 tabular muted">/ 412</span>
+            </div>
+            <span class="ctrl-divider" aria-hidden="true"></span>
+            <button type="button" class="page-btn">
+              <span>Selanjutnya</span>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">
+                <path d="M6 3L11 8L6 13"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="zoom-ctrl" aria-label="Ukuran tampilan">
+            <button type="button" class="step-btn" aria-label="Perkecil tampilan">−</button>
+            <span class="t-12 tabular" style="font-weight: 600; min-width: 36px; text-align: center;">125%</span>
+            <button type="button" class="step-btn" aria-label="Perbesar tampilan">+</button>
+          </div>
+
+          <span class="ctrl-divider" aria-hidden="true"></span>
+
+          <button type="button" class="page-btn" style="color: var(--grey);">
+            <span>Latar: terang</span>
+          </button>
+
+          <span class="ctrl-divider" aria-hidden="true"></span>
+
+          <button type="button" class="ctrl-tab active-tab tabular">Catatan (4)</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BODY: 8 COLS STAGE + 4 COLS NOTES -->
+  <main class="container reader-grid">
+    <!-- STAGE (8 cols) -->
+    <section class="stage-col" aria-label="Halaman PDF">
+      <article class="pdf-sheet">
+        <div class="pdf-header-line">
+          <span>Kumpulan Soal SKD CPNS 2024</span>
+          <span>Halaman 199</span>
+        </div>
+
+        <h1 class="pdf-h2">Bab 4 Integritas Nasional</h1>
+
+        <p class="pdf-p">
+          Integritas merupakan keselarasan antara hati, pikiran, perkataan, dan perbuatan yang berlandaskan prinsip moral serta peraturan perundang-undangan. Dalam konteks penyelenggaraan negara, aparatur sipil negara dituntut menjaga kejujuran dan konsistensi meskipun tidak ada pengawasan langsung di ruang kerja.
+        </p>
+
+        <p class="pdf-p">
+          Nilai dasar integritas mencakup kejujuran, kemandirian, keberanian menolak gratifikasi, serta tanggung jawab atas setiap keputusan publik. Pada soal Tes Wawasan Kebangsaan (TWK), penguji sering menyajikan dilema birokrasi untuk menilai keteguhan sikap peserta terhadap aturan yang berlaku.
+        </p>
+
+        <div class="pdf-question">
+          <p class="pdf-p">
+            <strong>14.</strong> Seorang staf pelayanan perizinan menerima bingkisan dari pemohon yang berkasnya baru saja selesai tepat waktu sesuai prosedur. Pemohon menyebut bingkisan tersebut sebagai ucapan terima kasih pribadi. Tindakan paling mencerminkan integritas adalah...
+          </p>
+          <ol class="pdf-options">
+            <li>A. Menerima bingkisan karena berkas memang sudah selesai sesuai aturan.</li>
+            <li>B. Menitipkan bingkisan kepada satpam agar dibagikan kepada rekan satu divisi.</li>
+            <li>C. Menolak secara santun dan menjelaskan bahwa pelayanan merupakan kewajiban dinas tanpa imbalan.</li>
+            <li>D. Menerima lalu melaporkan nilainya ke atasan pada akhir bulan berjalan.</li>
+            <li>E. Meminta pemohon menukar bingkisan dengan surat keterangan puas layanan.</li>
+          </ol>
+        </div>
+      </article>
+    </section>
+
+    <!-- NOTES COLUMN (4 cols) -->
+    <aside class="notes-col" aria-label="Catatan halaman">
+      <div class="notes-head">
+        <h2 class="t-28">Catatan</h2>
+        <span class="t-12 muted tabular">Disematkan di hal. 199</span>
+      </div>
+
+      <textarea rows="3" class="flat-textarea" placeholder="Tulis rangkuman atau rumus penting dari halaman 199" aria-label="Tulis catatan halaman 199"></textarea>
+
+      <button type="button" class="btn btn-primary tabular">Simpan catatan, hal. 199</button>
+
+      <div class="notes-list">
+        <article class="note-item">
+          <div class="note-item-top">
+            <button type="button" class="text-link text-link-14 tabular">Hal. 62</button>
+            <button type="button" class="text-link text-link-grey">Hapus</button>
+          </div>
+          <p class="t-14">Integritas = selaras pikiran, ucapan, tindakan.</p>
+        </article>
+
+        <article class="note-item">
+          <div class="note-item-top">
+            <button type="button" class="text-link text-link-14 tabular">Hal. 108</button>
+            <button type="button" class="text-link text-link-grey">Hapus</button>
+          </div>
+          <p class="t-14">Bela negara meliputi cinta tanah air, kesadaran berbangsa, dan rela berkorban.</p>
+        </article>
+
+        <article class="note-item">
+          <div class="note-item-top">
+            <button type="button" class="text-link text-link-14 tabular">Hal. 145</button>
+            <button type="button" class="text-link text-link-grey">Hapus</button>
+          </div>
+          <p class="t-14">Deret angka bertingkat: cek selisih tingkat dua sebelum pola perkalian.</p>
+        </article>
+
+        <article class="note-item">
+          <div class="note-item-top">
+            <button type="button" class="text-link text-link-14 tabular">Hal. 199</button>
+            <button type="button" class="text-link text-link-grey">Hapus</button>
+          </div>
+          <p class="t-14">Soal TWK integritas: selalu tolak pemberian apa pun meski layanan sudah sesuai SOP.</p>
+        </article>
+      </div>
+    </aside>
+  </main>
+
+
+</body></html>

@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusHub — Riwayat (Daun)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --ground: #E8EEE3;
+      --ink: #0F1A12;
+      --lime: #B7E22E;
+      --grey: #7A857C;
+      --hairline: #D5DDCF;
+      --hatch: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 3.5px,
+        #0F1A12 3.5px,
+        #0F1A12 5px
+      );
+      --font-display: 'Big Shoulders Display', sans-serif;
+      --font-sans: 'Figtree', sans-serif;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--ground);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+    }
+
+    .btn-outline-ink {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-outline-ink:hover { background: rgba(15, 26, 18, 0.06); }
+
+    .btn-sm {
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    /* TOP BAR (56px, on ground, no border) */
+    .topbar {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 40px;
+    }
+
+    .wordmark {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      height: 56px;
+    }
+
+    .nav-tab {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--grey);
+      text-decoration: none;
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      border-bottom: 3px solid transparent;
+      padding-top: 3px;
+    }
+
+    .nav-tab.active {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--ink);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      color: var(--ink);
+      cursor: pointer;
+      border-radius: 6px;
+    }
+
+    .icon-btn:hover { background: rgba(15, 26, 18, 0.06); }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding-left: 40px;
+      padding-right: 40px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--grey); }
+
+    .t-200 {
+      font-family: var(--font-display);
+      font-size: 200px;
+      font-weight: 800;
+      line-height: 0.78;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .t-48 {
+      font-family: var(--font-display);
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 0.96;
+    }
+
+    .t-28 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.08;
+    }
+
+    .t-17 { font-size: 17px; font-weight: 400; line-height: 1.45; }
+    .t-14 { font-size: 14px; font-weight: 400; line-height: 1.5; }
+    .t-12 { font-size: 12px; font-weight: 400; line-height: 1.4; }
+
+    /* BUTTONS & LINKS */
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 12px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--lime);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-outline-light {
+      background: transparent;
+      color: var(--ground);
+      border-color: var(--ground);
+    }
+
+    .text-link {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid var(--ink);
+      padding: 0 0 1px 0;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .text-link-grey {
+      color: var(--grey);
+      border-bottom-color: var(--grey);
+      font-weight: 500;
+    }
+
+    /* HERO */
+    .hero-band {
+      width: 100%;
+      background: var(--ink);
+      color: var(--ground);
+      padding: 44px 0;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 32px;
+      align-items: end;
+    }
+
+    .hero-left {
+      grid-column: span 4;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hero-num { color: var(--lime); }
+
+    .hero-right {
+      grid-column: span 8;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding-bottom: 4px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* TAB BAR */
+    .tabbar-band {
+      width: 100%;
+      background: var(--ground);
+    }
+
+    .tabbar-inner {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      border-bottom: 2px solid var(--ink);
+      padding-top: 20px;
+    }
+
+    .tab-btn {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--grey);
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 0 0 12px 0;
+      margin-bottom: -2px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--ink);
+    }
+
+    /* MAIN CONTENT STACK (56px whitespace) */
+    .sections-stack {
+      padding-top: 56px;
+      padding-bottom: 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 56px;
+    }
+
+    /* A. FOUR FIGURES IN ONE ROW, NOT TILES */
+    .figures-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 40px;
+      align-items: start;
+    }
+
+    .figure-item {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* B. TABLE (hairlines between rows only, 14px, tabular) */
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .history-table th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--grey);
+      padding: 0 12px 12px 0;
+      border-bottom: 1px solid var(--hairline);
+      white-space: nowrap;
+    }
+
+    .history-table th:last-child { padding-right: 0; text-align: right; }
+
+    .history-table td {
+      padding: 15px 12px 15px 0;
+      font-size: 14px;
+      border-bottom: 1px solid var(--hairline);
+      vertical-align: middle;
+    }
+
+    .history-table td:last-child { padding-right: 0; }
+    .history-table tr:last-child td { border-bottom: none; }
+
+    .total-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 120px;
+    }
+
+    .mini-track {
+      position: relative;
+      height: 8px;
+      width: 100%;
+      background: var(--hairline);
+    }
+
+    .mini-fill.solid { height: 100%; background: var(--ink); }
+    .mini-fill.hatched {
+      height: 100%;
+      border: 1px solid var(--ink);
+      background-image: var(--hatch);
+    }
+
+    .mini-tick {
+      position: absolute;
+      top: -2px;
+      height: 12px;
+      width: 1.5px;
+      background: var(--ink);
+    }
+
+    .status-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .mark-lolos {
+      width: 14px;
+      height: 14px;
+      background: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mark-belum {
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid var(--ink);
+      background-image: var(--hatch);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .actions-cell {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+    }
+  </style>
+</head>
+<body>
+  <!-- TOP BAR (56px, on ground, no border) -->
+  <header class="topbar container">
+    <div class="topbar-left">
+      <a href="#" class="wordmark">FocusHub</a>
+      <nav class="nav-tabs" aria-label="Navigasi utama">
+        <a href="#" class="nav-tab">Beranda</a>
+        <a href="#" class="nav-tab active">Kuis CPNS</a>
+        <a href="#" class="nav-tab">Roadmap QA</a>
+        <a href="#" class="nav-tab">Lamaran</a>
+        <a href="#" class="nav-tab">Perpustakaan</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="btn btn-outline-ink btn-sm">Mode fokus</button>
+      <span class="t-14 tabular">Streak 11 hari</span>
+      <button type="button" class="icon-btn" aria-label="Ganti tema">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+      <button type="button" class="icon-btn" aria-label="Pengaturan">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+      <!-- HERO -->
+      <section class="hero-band">
+        <div class="container hero-grid">
+          <div class="hero-left">
+            <div class="t-200 hero-num">46</div>
+            <p class="t-17 tabular">hari menuju SKD, 29 Jan 2027</p>
+          </div>
+          <div class="hero-right">
+            <h1 class="t-48">Skor try out 298, kurang 13 poin dari batas lolos</h1>
+            <p class="t-17">TKP paling jauh dari batas: kurang 20 poin.</p>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-primary">Mulai latihan 10 soal</button>
+              <button type="button" class="btn btn-outline-light">Mode fokus</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB BAR -->
+      <div class="tabbar-band">
+        <div class="container">
+          <div class="tabbar-inner" role="tablist" aria-label="Tab latihan CPNS">
+            <button type="button" class="tab-btn" role="tab" aria-selected="false">Latihan per subtes</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false">Try out 110 soal</button>
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true">Riwayat (12)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTENT -->
+      <main class="container sections-stack">
+
+        <!-- A. Four figures in one row, NOT tiles -->
+        <section class="figures-row" aria-label="Ringkasan riwayat latihan">
+          <div class="figure-item">
+            <span class="t-48 tabular">298 / 550</span>
+            <span class="t-14 muted">Skor tertinggi try out</span>
+          </div>
+          <div class="figure-item">
+            <span class="t-48 tabular">61%</span>
+            <span class="t-14 muted">Rata-rata semua sesi</span>
+          </div>
+          <div class="figure-item">
+            <span class="t-48 tabular">12</span>
+            <span class="t-14 muted">Sesi selesai</span>
+          </div>
+          <div class="figure-item">
+            <span class="t-48 tabular">4</span>
+            <span class="t-14 muted">Sesi lolos batas lolos</span>
+          </div>
+        </section>
+
+        <!-- B. Table (7 rows, mixed Lolos & Belum lolos) -->
+        <section>
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Paket</th>
+                <th>Total</th>
+                <th>TWK</th>
+                <th>TIU</th>
+                <th>TKP</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="tabular">
+              <tr>
+                <td class="muted">11 Des 2026</td>
+                <td style="font-weight: 600;">Try out 110 soal #5</td>
+                <td>
+                  <div class="total-cell">
+                    <span>298 / 550</span>
+                    <div class="mini-track">
+                      <div class="mini-fill hatched" style="width: 54.18%;"></div>
+                      <div class="mini-tick" style="left: 56.55%;"></div>
+                    </div>
+                  </div>
+                </td>
+                <td>70</td>
+                <td>82</td>
+                <td>146</td>
+                <td>
+                  <span class="status-cell">
+                    <span class="mark-belum" aria-hidden="true"></span>
+                    <span>Belum lolos</span>
+                  </span>
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <a href="#" class="text-link">Pembahasan</a>
+                    <a href="#" class="text-link">Ulangi latihan</a>
+                    <button type="button" class="text-link text-link-grey">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="muted">09 Des 2026</td>
+                <td style="font-weight: 600;">Latihan TIU, 10 soal</td>
+                <td>
+                  <div class="total-cell">
+                    <span>45 / 50</span>
+                    <div class="mini-track">
+                      <div class="mini-fill solid" style="width: 90%;"></div>
+                      <div class="mini-tick" style="left: 46%;"></div>
+                    </div>
+                  </div>
+                </td>
+                <td class="muted">—</td>
+                <td>45</td>
+                <td class="muted">—</td>
+                <td>
+                  <span class="status-cell">
+                    <span class="mark-lolos" aria-hidden="true">
+                      <svg width="9" height="8" viewBox="0 0 12 10" fill="none"><path d="M1.5 5L4.5 8L10.5 2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square"/></svg>
+                    </span>
+                    <span>Lolos</span>
+                  </span>
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <a href="#" class="text-link">Pembahasan</a>
+                    <a href="#" class="text-link">Ulangi latihan</a>
+                    <button type="button" class="text-link text-link-grey">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="muted">07 Des 2026</td>
+                <td style="font-weight: 600;">Latihan TKP, 15 soal</td>
+                <td>
+                  <div class="total-cell">
+                    <span>52 / 75</span>
+                    <div class="mini-track">
+                      <div class="mini-fill hatched" style="width: 69.33%;"></div>
+                      <div class="mini-tick" style="left: 73.33%;"></div>
+                    </div>
+                  </div>
+                </td>
+                <td class="muted">—</td>
+                <td class="muted">—</td>
+                <td>52</td>
+                <td>
+                  <span class="status-cell">
+                    <span class="mark-belum" aria-hidden="true"></span>
+                    <span>Belum lolos</span>
+                  </span>
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <a href="#" class="text-link">Pembahasan</a>
+                    <a href="#" class="text-link">Ulangi latihan</a>
+                    <button type="button" class="text-link text-link-grey">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="muted">04 Des 2026</td>
+                <td style="font-weight: 600;">Try out 110 soal #4</td>
+                <td>
+                  <div class="total-cell">
+                    <span>289 / 550</span>
+                    <div class="mini-track">
+                      <div class="mini-fill hatched" style="width: 52.55%;"></div>
+                      <div class="mini-tick" style="left: 56.55%;"></div>
+                    </div>
+                  </div>
+                </td>
+                <td>68</td>
+                <td>79</td>
+                <td>142</td>
+                <td>
+                  <span class="status-cell">
+                    <span class="mark-belum" aria-hidden="true"></span>
+                    <span>Belum lolos</span>
+                  </span>
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <a href="#" class="text-link">Pembahasan</a>
+                    <a href="#" class="text-link">Ulangi latihan</a>
+                    <button type="button" class="text-link text-link-grey">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="muted">02 Des 2026</td>
+                <td style="font-weight: 600;">Latihan TWK, 10 soal</td>
+                <td>
+                  <div class="total-cell">
+                    <span>40 / 50</span>
+                    <div class="mini-track">
+                      <div class="mini-fill solid" style="width: 80%;"></div>
+                      <div class="mini-tick" style="left: 44%;"></div>
+                    </div>
+                  </div>
+                </td>
+                <td>40</td>
+                <td class="muted">—</td>
+                <td class="muted">—</td>
+                <td>
+                  <span class="status-cell">
+                    <span class="mark-lolos" aria-hidden="true">
+                      <svg width="9" height="8" viewBox="0 0 12 10" fill="none"><path d="M1.5 5L4.5 8L10.5 2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square"/></svg>
+                    </span>
+                    <span>Lolos</span>
+                  </span>
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <a href="#" class="text-link">Pembahasan</a>
+                    <a href="#" class="text-link">Ulangi latihan</a>
+                    <button type="button" class="text-link text-link-grey">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="muted">27 Nov 2026</td>
+                <td style="font-weight: 600;">Try out 110 soal #3</td>
+                <td>
+                  <div class="total-cell">
+                    <span>275 / 550</span>
+                    <div class="mini-track">
+                      <div class="mini-fill hatched" style="width: 50%;"></div>
+                      <div class="mini-tick" style="left: 56.55%;"></div>
+                    </div>
+                  </div>
+                </td>
+                <td>65</td>
+                <td>75</td>
+                <td>135</td>
+                <td>
+                  <span class="status-cell">
+                    <span class="mark-belum" aria-hidden="true"></span>
+                    <span>Belum lolos</span>
+                  </span>
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <a href="#" class="text-link">Pembahasan</a>
+                    <a href="#" class="text-link">Ulangi latihan</a>
+                    <button type="button" class="text-link text-link-grey">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="muted">24 Nov 2026</td>
+                <td style="font-weight: 600;">Latihan TIU, 15 soal</td>
+                <td>
+                  <div class="total-cell">
+                    <span>60 / 75</span>
+                    <div class="mini-track">
+                      <div class="mini-fill solid" style="width: 80%;"></div>
+                      <div class="mini-tick" style="left: 45.33%;"></div>
+                    </div>
+                  </div>
+                </td>
+                <td class="muted">—</td>
+                <td>60</td>
+                <td class="muted">—</td>
+                <td>
+                  <span class="status-cell">
+                    <span class="mark-lolos" aria-hidden="true">
+                      <svg width="9" height="8" viewBox="0 0 12 10" fill="none"><path d="M1.5 5L4.5 8L10.5 2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square"/></svg>
+                    </span>
+                    <span>Lolos</span>
+                  </span>
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <a href="#" class="text-link">Pembahasan</a>
+                    <a href="#" class="text-link">Ulangi latihan</a>
+                    <button type="button" class="text-link text-link-grey">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+      </main>
+</body>
+</html>

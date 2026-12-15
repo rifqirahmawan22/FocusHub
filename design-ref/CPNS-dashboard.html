@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusHub — Latihan CPNS (Daun)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --ground: #E8EEE3;
+      --ink: #0F1A12;
+      --lime: #B7E22E;
+      --grey: #7A857C;
+      --hairline: #D5DDCF;
+      --step-1: rgba(15, 26, 18, 0.20);
+      --step-2: rgba(15, 26, 18, 0.42);
+      --step-3: rgba(15, 26, 18, 0.70);
+      --step-4: #0F1A12;
+      --hatch: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 3.5px,
+        #0F1A12 3.5px,
+        #0F1A12 5px
+      );
+      --font-display: 'Big Shoulders Display', sans-serif;
+      --font-sans: 'Figtree', sans-serif;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--ground);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+    }
+
+    .btn-sm {
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    /* TOP BAR (56px, on ground, no border) */
+    .topbar {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 40px;
+    }
+
+    .wordmark {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      height: 56px;
+    }
+
+    .nav-tab {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--grey);
+      text-decoration: none;
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      border-bottom: 3px solid transparent;
+      padding-top: 3px;
+    }
+
+    .nav-tab.active {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--ink);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      color: var(--ink);
+      cursor: pointer;
+      border-radius: 6px;
+    }
+
+    .icon-btn:hover { background: rgba(15, 26, 18, 0.06); }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding-left: 40px;
+      padding-right: 40px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--grey); }
+    .prose { max-width: 66ch; }
+
+    .t-200 {
+      font-family: var(--font-display);
+      font-size: 200px;
+      font-weight: 800;
+      line-height: 0.78;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .t-48 {
+      font-family: var(--font-display);
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 0.96;
+    }
+
+    .t-28 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.08;
+    }
+
+    .t-17 {
+      font-size: 17px;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .t-14 {
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.5;
+    }
+
+    .t-12 {
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.4;
+    }
+
+    /* BUTTONS & LINKS */
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 12px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: opacity 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-primary {
+      background: var(--lime);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+
+    .btn-outline-ink {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .btn-outline-ink:hover { background: rgba(15, 26, 18, 0.06); }
+
+    .btn-outline-light {
+      background: transparent;
+      color: var(--ground);
+      border-color: var(--ground);
+    }
+
+    .btn-outline-light:hover { background: rgba(232, 238, 227, 0.08); }
+
+    .text-link {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid var(--ink);
+      padding: 0 0 2px 0;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      width: fit-content;
+    }
+
+    .text-link-grey {
+      color: var(--grey);
+      border-bottom-color: var(--grey);
+      font-weight: 500;
+    }
+
+    .text-link:hover { opacity: 0.72; }
+
+    /* A. HERO (full-width solid ink #0F1A12 block) */
+    .hero-band {
+      width: 100%;
+      background: var(--ink);
+      color: var(--ground);
+      padding: 44px 0;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 32px;
+      align-items: end;
+    }
+
+    .hero-left {
+      grid-column: span 4;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hero-num {
+      color: var(--lime);
+    }
+
+    .hero-right {
+      grid-column: span 8;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding-bottom: 4px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* B. TAB BAR directly under hero + 2px ink rule */
+    .tabbar-band {
+      width: 100%;
+      background: var(--ground);
+    }
+
+    .tabbar-inner {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      border-bottom: 2px solid var(--ink);
+      padding-top: 20px;
+    }
+
+    .tab-btn {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--grey);
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 0 0 12px 0;
+      margin-bottom: -2px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--ink);
+    }
+
+    /* MAIN CONTENT STACK (56px between sections) */
+    .sections-stack {
+      padding-top: 56px;
+      padding-bottom: 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 56px;
+    }
+
+    .sec-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    .sec-title-col {
+      grid-column: span 3;
+    }
+
+    .sec-body-col {
+      grid-column: span 9;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* C. LINTASAN TRY OUT */
+    .lintasan-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 708px; /* 71 * 8px + 70 * 2px = 708px */
+      max-width: 100%;
+    }
+
+    .tryout-stage {
+      position: relative;
+      height: 132px;
+      width: 100%;
+    }
+
+    .threshold-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 75px; /* 311 / 550 * 132 = 74.64px */
+      border-top: 1.5px dashed var(--ink);
+      pointer-events: none;
+    }
+
+    .threshold-label {
+      position: absolute;
+      right: 0;
+      bottom: 80px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--ground);
+      padding-left: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tryout-bar {
+      position: absolute;
+      bottom: 0;
+      width: 16px;
+      transform: translateX(-50%);
+      border: 1.5px solid var(--ink);
+      border-bottom: none;
+      background-image: var(--hatch);
+    }
+
+    .tryout-val {
+      position: absolute;
+      top: -19px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      background: var(--ground);
+      padding: 0 3px;
+      white-space: nowrap;
+    }
+
+    .ribbon-row {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .day-cell {
+      width: 8px;
+      height: 28px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .day-cell.s0 {
+      background: transparent;
+      border: 1px solid var(--hairline);
+    }
+    .day-cell.s1 { background: var(--step-1); }
+    .day-cell.s2 { background: var(--step-2); }
+    .day-cell.s3 { background: var(--step-3); }
+    .day-cell.s4 { background: var(--step-4); }
+
+    .day-cell.future {
+      background: transparent;
+      border: 1px solid var(--grey);
+    }
+
+    .day-cell.today,
+    .day-cell.finish {
+      background: var(--lime);
+      border: 2px solid var(--ink);
+    }
+
+    .ribbon-markers {
+      position: relative;
+      height: 20px;
+      width: 100%;
+    }
+
+    .marker-label {
+      position: absolute;
+      top: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .caption-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    /* Hidden data table revealed by "Lihat angka" */
+    .angka-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+
+    .angka-table th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--grey);
+      padding: 8px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .angka-table td {
+      font-size: 14px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .angka-table tr:last-child td { border-bottom: none; }
+
+    /* D. PILIH SUBTES */
+    .subtes-list {
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .subtes-row {
+      display: grid;
+      grid-template-columns: 76px 210px 1fr 220px;
+      align-items: center;
+      gap: 20px;
+      padding: 18px 0 18px 14px;
+      border-bottom: 1px solid var(--hairline);
+      border-left: 3px solid transparent;
+      cursor: pointer;
+    }
+
+    .subtes-row:last-child { border-bottom: none; }
+
+    .subtes-row.selected {
+      border-left-color: var(--ink);
+    }
+
+    .subtes-name {
+      font-size: 17px;
+      font-weight: 500;
+    }
+
+    .subtes-row.selected .subtes-name {
+      font-weight: 700;
+    }
+
+    .bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bar-track {
+      position: relative;
+      height: 12px;
+      width: 100%;
+      background: var(--hairline);
+      margin-top: 14px;
+    }
+
+    .bar-fill {
+      height: 100%;
+    }
+
+    .bar-fill.solid { background: var(--ink); }
+    .bar-fill.hatched {
+      border: 1.5px solid var(--ink);
+      background-image: var(--hatch);
+    }
+
+    .pg-tick {
+      position: absolute;
+      top: -2px;
+      height: 16px; /* 4px taller than 12px bar */
+      width: 2px;
+      background: var(--ink);
+    }
+
+    .pg-note {
+      position: absolute;
+      top: -19px;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: var(--grey);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .status-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+    }
+
+    .mark-lolos {
+      width: 14px;
+      height: 14px;
+      background: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mark-belum {
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid var(--ink);
+      background-image: var(--hatch);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* E. ATUR LATIHAN TKP */
+    .config-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .submateri-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px 32px;
+    }
+
+    .choice-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .sq-box {
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: transparent;
+    }
+
+    .sq-box.checked {
+      background: var(--ink);
+    }
+
+    .jumlah-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1.5px solid var(--ink);
+    }
+
+    .jumlah-seg {
+      padding: 12px 16px;
+      border-right: 1.5px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+    }
+
+    .jumlah-seg:last-child { border-right: none; }
+
+    .jumlah-seg.selected {
+      background: var(--ink);
+      color: var(--ground);
+    }
+
+    .jumlah-seg.selected .seg-sub {
+      color: var(--ground);
+      opacity: 0.78;
+    }
+
+    .seg-num {
+      font-size: 17px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .seg-sub {
+      font-size: 12px;
+      color: var(--grey);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* F. PAKET OFFLINE */
+    .offline-list {
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .offline-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .offline-row:last-child { border-bottom: none; }
+
+    .offline-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .offline-actions {
+      display: flex;
+      align-items: baseline;
+      gap: 20px;
+      flex-shrink: 0;
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- TOP BAR (56px, on ground, no border) -->
+  <header class="topbar container">
+    <div class="topbar-left">
+      <a href="#" class="wordmark">FocusHub</a>
+      <nav class="nav-tabs" aria-label="Navigasi utama">
+        <a href="#" class="nav-tab">Beranda</a>
+        <a href="#" class="nav-tab active">Kuis CPNS</a>
+        <a href="#" class="nav-tab">Roadmap QA</a>
+        <a href="#" class="nav-tab">Lamaran</a>
+        <a href="#" class="nav-tab">Perpustakaan</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="btn btn-outline-ink btn-sm">Mode fokus</button>
+      <span class="t-14 tabular">Streak 11 hari</span>
+      <button type="button" class="icon-btn" aria-label="Ganti tema">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+      <button type="button" class="icon-btn" aria-label="Pengaturan">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+      <!-- A. HERO: full-width solid ink #0F1A12 block -->
+      <section class="hero-band">
+        <div class="container hero-grid">
+          <div class="hero-left">
+            <div class="t-200 hero-num">46</div>
+            <p class="t-17 tabular">hari menuju SKD, 29 Jan 2027</p>
+          </div>
+          <div class="hero-right">
+            <h1 class="t-48">Skor try out 298, kurang 13 poin dari batas lolos</h1>
+            <p class="t-17">TKP paling jauh dari batas: kurang 20 poin.</p>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-primary">Mulai latihan 10 soal</button>
+              <button type="button" class="btn btn-outline-light">Mode fokus</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- B. TAB BAR directly under hero + 2px ink rule -->
+      <div class="tabbar-band">
+        <div class="container">
+          <div class="tabbar-inner" role="tablist" aria-label="Tab latihan CPNS">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true">Latihan per subtes</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false">Try out 110 soal</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false">Riwayat (12)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTENT: 12-col grid, max-width 1120px -->
+      <main class="container sections-stack">
+
+        <!-- C. SECTION "Lintasan try out" -->
+        <section class="sec-grid">
+          <div class="sec-title-col">
+            <h2 class="t-28">Lintasan try out</h2>
+          </div>
+
+          <div class="sec-body-col">
+            <h3 class="t-28 prose">Naik 57 poin dalam 5 try out, belum menyentuh batas lolos</h3>
+
+            <div class="lintasan-wrap">
+              <div class="tryout-stage">
+                <div class="threshold-line"></div>
+                <span class="threshold-label">Batas lolos 311</span>
+
+                <!-- 5 try-out bars rising from ribbon top edge above days 4, 9, 14, 19, 23 -->
+                <!-- x = (idx * 10 + 4) px -->
+                <div class="tryout-bar" style="left: 44px; height: 58px;"><span class="tryout-val">241</span></div>
+                <div class="tryout-bar" style="left: 94px; height: 63px;"><span class="tryout-val">262</span></div>
+                <div class="tryout-bar" style="left: 144px; height: 66px;"><span class="tryout-val">275</span></div>
+                <div class="tryout-bar" style="left: 194px; height: 69px;"><span class="tryout-val">289</span></div>
+                <div class="tryout-bar" style="left: 234px; height: 72px;"><span class="tryout-val">298</span></div>
+              </div>
+
+              <!-- 71 day-cells: 24 past, 1 today (idx 24), 45 empty future, 1 finish (idx 70) -->
+              <div class="ribbon-row" id="lintasan-71" aria-label="Lintasan 71 hari menuju SKD"></div>
+
+              <div class="ribbon-markers">
+                <span class="marker-label" style="left: 224px;">Hari ini</span>
+                <span class="marker-label" style="right: 0;">Hari ujian, 29 Jan 2027</span>
+              </div>
+
+              <div class="caption-row" style="margin-top: 6px;">
+                <span class="t-12 muted tabular">Bar berarsir = di bawah batas lolos. Skor maks 550.</span>
+                <button type="button" id="toggle-angka" class="text-link">Lihat angka</button>
+              </div>
+
+              <table id="angka-table" class="angka-table" hidden>
+                <thead>
+                  <tr>
+                    <th>Try out</th>
+                    <th>TWK</th>
+                    <th>TIU</th>
+                    <th>TKP</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody class="tabular">
+                  <tr><td>Try out 1</td><td>58</td><td>65</td><td>118</td><td>241</td><td>Belum lolos</td></tr>
+                  <tr><td>Try out 2</td><td>62</td><td>72</td><td>128</td><td>262</td><td>Belum lolos</td></tr>
+                  <tr><td>Try out 3</td><td>65</td><td>75</td><td>135</td><td>275</td><td>Belum lolos</td></tr>
+                  <tr><td>Try out 4</td><td>68</td><td>79</td><td>142</td><td>289</td><td>Belum lolos</td></tr>
+                  <tr><td>Try out 5</td><td>70</td><td>82</td><td>146</td><td>298</td><td>Belum lolos</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- D. SECTION "Pilih subtes" -->
+        <section class="sec-grid">
+          <div class="sec-title-col">
+            <h2 class="t-28">Pilih subtes</h2>
+          </div>
+
+          <div class="sec-body-col">
+            <div class="subtes-list" id="subtes-list">
+              <!-- TWK -->
+              <div class="subtes-row" data-subtes="TWK">
+                <span class="t-48">TWK</span>
+                <div>
+                  <div class="subtes-name">Tes Wawasan Kebangsaan</div>
+                  <div class="t-14 muted tabular">30 soal, skor maks 150</div>
+                </div>
+                <div class="bar-wrap">
+                  <div class="t-12 tabular">70 dari 150</div>
+                  <div class="bar-track" style="margin-top: 12px;">
+                    <div class="bar-fill solid" style="width: 46.67%;"></div>
+                    <div class="pg-tick" style="left: 43.33%;"><span class="pg-note">Batas 65</span></div>
+                  </div>
+                </div>
+                <div class="status-cell tabular">
+                  <span class="mark-lolos" aria-hidden="true">
+                    <svg width="9" height="8" viewBox="0 0 12 10" fill="none">
+                      <path d="M1.5 5L4.5 8L10.5 2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square" />
+                    </svg>
+                  </span>
+                  <span>Lolos, lebih 5 dari batas 65</span>
+                </div>
+              </div>
+
+              <!-- TIU -->
+              <div class="subtes-row" data-subtes="TIU">
+                <span class="t-48">TIU</span>
+                <div>
+                  <div class="subtes-name">Tes Intelegensia Umum</div>
+                  <div class="t-14 muted tabular">35 soal, skor maks 175</div>
+                </div>
+                <div class="bar-wrap">
+                  <div class="t-12 tabular">82 dari 175</div>
+                  <div class="bar-track" style="margin-top: 12px;">
+                    <div class="bar-fill solid" style="width: 46.86%;"></div>
+                    <div class="pg-tick" style="left: 45.71%;"><span class="pg-note">Batas 80</span></div>
+                  </div>
+                </div>
+                <div class="status-cell tabular">
+                  <span class="mark-lolos" aria-hidden="true">
+                    <svg width="9" height="8" viewBox="0 0 12 10" fill="none">
+                      <path d="M1.5 5L4.5 8L10.5 2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square" />
+                    </svg>
+                  </span>
+                  <span>Lolos, lebih 2 dari batas 80</span>
+                </div>
+              </div>
+
+              <!-- TKP (selected) -->
+              <div class="subtes-row selected" data-subtes="TKP">
+                <span class="t-48">TKP</span>
+                <div>
+                  <div class="subtes-name">Tes Karakteristik Pribadi</div>
+                  <div class="t-14 muted tabular">45 soal, skor maks 225</div>
+                </div>
+                <div class="bar-wrap">
+                  <div class="t-12 tabular">146 dari 225</div>
+                  <div class="bar-track" style="margin-top: 12px;">
+                    <div class="bar-fill hatched" style="width: 64.89%;"></div>
+                    <div class="pg-tick" style="left: 73.78%;"><span class="pg-note">Batas 166</span></div>
+                  </div>
+                </div>
+                <div class="status-cell tabular">
+                  <span class="mark-belum" aria-hidden="true"></span>
+                  <span>Belum lolos, kurang 20 dari batas 166</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- E. SECTION "Atur latihan TKP" -->
+        <section class="sec-grid">
+          <div class="sec-title-col">
+            <h2 class="t-28">Atur latihan TKP</h2>
+          </div>
+
+          <div class="sec-body-col">
+            <!-- Sub-materi -->
+            <div class="config-group">
+              <div class="t-14 muted">Sub-materi</div>
+              <div class="submateri-grid" id="submateri-grid">
+                <div class="choice-row" data-choice>
+                  <span class="sq-box checked">
+                    <svg width="11" height="9" viewBox="0 0 12 10" fill="none"><path d="M1.5 5L4.5 8L10.5 2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square"/></svg>
+                  </span>
+                  <span class="t-14" style="font-weight: 600;">Semua sub-materi TKP (acak)</span>
+                </div>
+                <div class="choice-row" data-choice>
+                  <span class="sq-box"></span>
+                  <span class="t-14">Pelayanan publik</span>
+                </div>
+                <div class="choice-row" data-choice>
+                  <span class="sq-box"></span>
+                  <span class="t-14">Jejaring kerja</span>
+                </div>
+                <div class="choice-row" data-choice>
+                  <span class="sq-box"></span>
+                  <span class="t-14">Sosial budaya</span>
+                </div>
+                <div class="choice-row" data-choice>
+                  <span class="sq-box"></span>
+                  <span class="t-14">Adaptasi terhadap perkembangan TIK</span>
+                </div>
+                <div class="choice-row" data-choice>
+                  <span class="sq-box"></span>
+                  <span class="t-14">Profesionalisme</span>
+                </div>
+                <div class="choice-row" data-choice>
+                  <span class="sq-box"></span>
+                  <span class="t-14">Anti radikalisme</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Jumlah soal -->
+            <div class="config-group">
+              <div class="t-14 muted">Jumlah soal</div>
+              <div class="jumlah-grid" id="jumlah-grid">
+                <button type="button" class="jumlah-seg" data-count="5">
+                  <span class="seg-num">5</span>
+                  <span class="seg-sub">8 menit</span>
+                </button>
+                <button type="button" class="jumlah-seg selected" data-count="10">
+                  <span class="seg-num">10</span>
+                  <span class="seg-sub">15 menit</span>
+                </button>
+                <button type="button" class="jumlah-seg" data-count="15">
+                  <span class="seg-num">15</span>
+                  <span class="seg-sub">23 menit</span>
+                </button>
+                <button type="button" class="jumlah-seg" data-count="30">
+                  <span class="seg-num">30</span>
+                  <span class="seg-sub">45 menit</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Timer checkbox -->
+            <div class="choice-row" id="timer-toggle">
+              <span class="sq-box checked">
+                <svg width="11" height="9" viewBox="0 0 12 10" fill="none"><path d="M1.5 5L4.5 8L10.5 2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square"/></svg>
+              </span>
+              <span class="t-14 tabular">Pakai timer, 90 detik per soal</span>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="hero-actions">
+              <button type="button" id="start-btn" class="btn btn-primary">Mulai latihan 10 soal</button>
+              <button type="button" class="btn btn-outline-ink">Mode fokus</button>
+              <button type="button" class="text-link">Atur API key Gemini</button>
+            </div>
+
+            <p class="t-14 muted prose">Soal disusun AI setiap kali dimulai. Tanpa internet, pakai paket offline di bawah.</p>
+          </div>
+        </section>
+
+        <!-- F. SECTION "Paket offline" -->
+        <section class="sec-grid">
+          <div class="sec-title-col">
+            <h2 class="t-28">Paket offline</h2>
+          </div>
+
+          <div class="sec-body-col">
+            <div class="offline-list">
+              <div class="offline-row">
+                <div class="offline-info">
+                  <span class="t-17" style="font-weight: 500;">Paket starter: simulasi HOTS TWK dan TIU #1</span>
+                  <span class="t-14 muted tabular">10 soal</span>
+                </div>
+                <div class="offline-actions">
+                  <a href="#" class="text-link">Mulai latihan 10 soal</a>
+                </div>
+              </div>
+
+              <div class="offline-row">
+                <div class="offline-info">
+                  <span class="t-17" style="font-weight: 500;">Impor PDF: Kumpulan soal SKD, TWK #1</span>
+                  <span class="t-14 muted tabular">30 soal, dari e-book</span>
+                </div>
+                <div class="offline-actions">
+                  <a href="#" class="text-link">Mulai latihan 30 soal</a>
+                  <button type="button" class="text-link text-link-grey">Hapus</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+  <script>
+    (function () {
+      // 71 day-cells: 24 past days, 1 today (idx 24), 45 empty future days, 1 finish (idx 70)
+      var past = [
+        1, 2, 1, 0, 4, 2, 1, 2,
+        0, 4, 2, 3, 1, 2, 4, 2,
+        1, 0, 3, 4, 2, 3, 2, 4
+      ];
+      var ribbon = document.getElementById('lintasan-71');
+      if (ribbon) {
+        var frag = document.createDocumentFragment();
+        past.forEach(function (v) {
+          var d = document.createElement('div');
+          d.className = 'day-cell s' + v;
+          frag.appendChild(d);
+        });
+        var today = document.createElement('div');
+        today.className = 'day-cell today';
+        today.title = 'Hari ini';
+        frag.appendChild(today);
+
+        for (var i = 0; i < 45; i++) {
+          var f = document.createElement('div');
+          f.className = 'day-cell future';
+          frag.appendChild(f);
+        }
+
+        var finish = document.createElement('div');
+        finish.className = 'day-cell finish';
+        finish.title = 'Hari ujian, 29 Jan 2027';
+        frag.appendChild(finish);
+
+        ribbon.appendChild(frag);
+      }
+
+      // Toggle "Lihat angka"
+      var toggleAngka = document.getElementById('toggle-angka');
+      var angkaTable = document.getElementById('angka-table');
+      if (toggleAngka && angkaTable) {
+        toggleAngka.addEventListener('click', function () {
+          var isHidden = angkaTable.hasAttribute('hidden');
+          if (isHidden) {
+            angkaTable.removeAttribute('hidden');
+            toggleAngka.textContent = 'Sembunyikan angka';
+          } else {
+            angkaTable.setAttribute('hidden', '');
+            toggleAngka.textContent = 'Lihat angka';
+          }
+        });
+      }
+
+      // Single-choice sub-materi
+      var tickSvg = '<svg width="11" height="9" viewBox="0 0 12 10" fill="none"><path d="M1.5 5L4.5 8L10.5 2" stroke="#E8EEE3" stroke-width="2" stroke-linecap="square"/></svg>';
+      var choices = document.querySelectorAll('#submateri-grid [data-choice]');
+      choices.forEach(function (row) {
+        row.addEventListener('click', function () {
+          choices.forEach(function (r) {
+            r.querySelector('.sq-box').classList.remove('checked');
+            r.querySelector('.sq-box').innerHTML = '';
+            r.querySelector('.t-14').style.fontWeight = '400';
+          });
+          row.querySelector('.sq-box').classList.add('checked');
+          row.querySelector('.sq-box').innerHTML = tickSvg;
+          row.querySelector('.t-14').style.fontWeight = '600';
+        });
+      });
+
+      // Segmented jumlah soal
+      var startBtn = document.getElementById('start-btn');
+      var segs = document.querySelectorAll('#jumlah-grid .jumlah-seg');
+      segs.forEach(function (seg) {
+        seg.addEventListener('click', function () {
+          segs.forEach(function (s) { s.classList.remove('selected'); });
+          seg.classList.add('selected');
+          if (startBtn) {
+            startBtn.textContent = 'Mulai latihan ' + seg.getAttribute('data-count') + ' soal';
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
