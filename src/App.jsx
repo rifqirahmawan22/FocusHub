@@ -1,15 +1,25 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, initializeDatabase } from './db/database';
 import AppShell from './components/layout/AppShell';
 import SettingsModal from './components/layout/SettingsModal';
 import DashboardView from './features/dashboard/DashboardView';
-import CpnsQuizView from './features/cpns-quiz/CpnsQuizView';
-import QaRoadmapView from './features/qa-roadmap/QaRoadmapView';
-import JobTrackerView from './features/job-tracker/JobTrackerView';
-import PdfLibraryView from './features/pdf-library/PdfLibraryView';
 import FocusModeOverlay from './features/focus-mode/FocusModeOverlay';
 import ErrorBoundary from './components/ui/ErrorBoundary';
+
+const loadCpnsQuiz = () => import('./features/cpns-quiz/CpnsQuizView');
+const loadQaRoadmap = () => import('./features/qa-roadmap/QaRoadmapView');
+const loadJobTracker = () => import('./features/job-tracker/JobTrackerView');
+const loadPdfLibrary = () => import('./features/pdf-library/PdfLibraryView');
+
+const CpnsQuizView = lazy(loadCpnsQuiz);
+const QaRoadmapView = lazy(loadQaRoadmap);
+const JobTrackerView = lazy(loadJobTracker);
+const PdfLibraryView = lazy(loadPdfLibrary);
+
+function TabFallback() {
+  return <div className="py-14 t-14 muted">Memuat halaman...</div>;
+}
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
@@ -34,6 +44,21 @@ export default function App() {
   useEffect(() => {
     initializeDatabase().then(() => setDbReady(true));
   }, []);
+
+  useEffect(() => {
+  if (!dbReady) return undefined;
+  const preload = () => {
+    [loadCpnsQuiz, loadQaRoadmap, loadJobTracker, loadPdfLibrary].forEach((load) =>
+      load().catch(() => {})
+    );
+  };
+  if ('requestIdleCallback' in window) {
+    const id = window.requestIdleCallback(preload, { timeout: 3000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = setTimeout(preload, 1500);
+  return () => clearTimeout(id);
+}, [dbReady]);
 
   const targetsRecord = useLiveQuery(() => db.settings.get('targets'), []);
   const streakRecord = useLiveQuery(() => db.settings.get('streak'), []);
@@ -143,6 +168,7 @@ export default function App() {
         distractionFree={inExamDistractionFree}
       >
         <ErrorBoundary resetKey={activeTab}>
+        <Suspense fallback={<TabFallback />}>
         {activeTab === 'dashboard' && (
           <DashboardView
             targets={targets}
@@ -198,6 +224,7 @@ export default function App() {
             onOpenQuestionBank={() => setActiveTab('cpns')}
           />
         )}
+        </Suspense>
       </ErrorBoundary>
       </AppShell>
 

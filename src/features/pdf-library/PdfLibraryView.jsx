@@ -20,7 +20,7 @@ import {
   ScanSearch,
 } from 'lucide-react';
 import { Card, Badge, ProgressBar } from '../../components/ui/Primitives';
-import { db } from '../../db/database';
+import { db, addPdfBook, deletePdfBook, getPdfFileData } from '../../db/database';
 import { formatBytes, formatRelativeDays } from '../../utils/dateUtils';
 import PdfQuestionImportModal from './PdfQuestionImportModal';
 
@@ -223,39 +223,38 @@ export default function PdfLibraryView({
     setPdfDoc(null);
     setRenderError(null);
 
-    if (!activeBook?.fileData) return;
+    if (!activeBook || activeBook.fileType === 'markdown') return undefined;
 
-    (async () => {
-      try {
-        const buffer =
-          activeBook.fileData instanceof ArrayBuffer
-            ? activeBook.fileData.slice(0)
-            : await activeBook.fileData.arrayBuffer();
-        const loadingTask = pdfjsLib.getDocument({ data: buffer });
-        const doc = await loadingTask.promise;
-        if (cancelled) return;
+ (async () => {
+    try {
+      const data = await getPdfFileData(activeBook.id);
+      if (!data) throw new Error('berkas PDF tidak ditemukan di penyimpanan');
+      const buffer = data instanceof ArrayBuffer ? data.slice(0) : await data.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: buffer });
+      const doc = await loadingTask.promise;
+      if (cancelled) return;
 
-        setPdfDoc(doc);
-        setTotalPages(doc.numPages);
-        const startPage = Math.min(Math.max(1, activeBook.currentPage || 1), doc.numPages);
-        setCurrentPage(startPage);
-        setInitialPageOnOpen(startPage);
-        setPageInput(String(startPage));
+      setPdfDoc(doc);
+      setTotalPages(doc.numPages);
+      const startPage = Math.min(Math.max(1, activeBook.currentPage || 1), doc.numPages);
+      setCurrentPage(startPage);
+      setInitialPageOnOpen(startPage);
+      setPageInput(String(startPage));
 
-        if (!activeBook.totalPages || activeBook.totalPages !== doc.numPages) {
-          await db.pdfBooks.update(activeBook.id, { totalPages: doc.numPages });
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setRenderError('Gagal memuat file PDF: ' + (err.message || 'Unknown error'));
-        }
+      if (!activeBook.totalPages || activeBook.totalPages !== doc.numPages) {
+        await db.pdfBooks.update(activeBook.id, { totalPages: doc.numPages });
       }
-    })();
+    } catch (err) {
+      if (!cancelled) {
+        setRenderError('Gagal memuat file PDF: ' + (err.message || 'Unknown error'));
+      }
+    }
+  })();
 
-    return () => {
-      cancelled = true;
-    };
-  }, [activeBookId]); // eslint-disable-line react-hooks/exhaustive-deps
+  return () => {
+    cancelled = true;
+  };
+}, [activeBookId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
@@ -349,19 +348,21 @@ export default function PdfLibraryView({
       } else {
         const arrayBuffer = await file.arrayBuffer();
         const doc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
-        const newId = await db.pdfBooks.add({
-          title: file.name.replace(/\.pdf$/i, ''),
-          fileName: file.name,
-          fileType: 'pdf',
-          fileSize: file.size,
-          totalPages: doc.numPages,
-          currentPage: 1,
-          fileData: arrayBuffer,
-          createdAt: new Date().toISOString(),
-          lastReadAt: new Date().toISOString(),
-        });
+        const newId = await addPdfBook(
+          {
+            title: file.name.replace(/\.pdf$/i, ''),
+            fileName: file.name,
+            fileType: 'pdf',
+            fileSize: file.size,
+            totalPages: doc.numPages,
+            currentPage: 1,
+            createdAt: new Date().toISOString(),
+            lastReadAt: new Date().toISOString(),
+          },
+          arrayBuffer
+        );
         setActiveBookId(newId);
-        if (autoScan) setImportBookId(newId); 
+        if (autoScan) setImportBookId(newId);
       }
     } catch (err) {
       alert('Gagal membaca file: ' + err.message);
@@ -372,8 +373,7 @@ export default function PdfLibraryView({
 
   const handleDeleteBook = async (id, e) => {
     e.stopPropagation();
-    await db.pdfNotes.where('bookId').equals(id).delete();
-    await db.pdfBooks.delete(id);
+    await deletePdfBook(id);
     if (activeBookId === id) {
       setActiveBookId(null);
       setPdfDoc(null);

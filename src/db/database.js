@@ -14,7 +14,7 @@ db.version(1).stores({
   pdfNotes: '++id, bookId, page, createdAt',
 });
 
-db.version(2).stores({
+const SCHEMA_V2 = {
   settings: 'key',
   quizzes: '++id, category, source, createdAt, lastAttemptAt',
   quizHistory: '++id, mode, createdAt, totalScore, isPassedPG',
@@ -23,7 +23,25 @@ db.version(2).stores({
   jobs: '++id, status, portal, appliedDate, updatedAt',
   pdfBooks: '++id, title, lastReadAt, createdAt',
   pdfNotes: '++id, bookId, page, createdAt',
-});
+};
+
+db.version(2).stores(SCHEMA_V2);
+
+db.version(3)
+  .stores({ ...SCHEMA_V2, pdfFiles: 'bookId' })
+  .upgrade(async (tx) => {
+    const books = tx.table('pdfBooks');
+    const files = tx.table('pdfFiles');
+    const ids = await books.toCollection().primaryKeys();
+    for (const id of ids) {
+      const book = await books.get(id);
+      if (book?.fileData) {
+        await files.put({ bookId: id, data: book.fileData });
+        const { fileData, ...meta } = book;
+        await books.put(meta);
+      }
+    }
+  });
 
 let initPromise = null;
 
@@ -88,6 +106,27 @@ export async function initializeDatabase() {
   })();
 
   return initPromise;
+}
+
+export async function addPdfBook(meta, data) {
+  return db.transaction('rw', db.pdfBooks, db.pdfFiles, async () => {
+    const id = await db.pdfBooks.add(meta);
+    await db.pdfFiles.add({ bookId: id, data });
+    return id;
+  });
+}
+
+export async function getPdfFileData(bookId) {
+  const rec = await db.pdfFiles.get(bookId);
+  return rec?.data ?? null;
+}
+
+export async function deletePdfBook(bookId) {
+  await db.transaction('rw', db.pdfBooks, db.pdfFiles, db.pdfNotes, async () => {
+    await db.pdfNotes.where('bookId').equals(bookId).delete();
+    await db.pdfFiles.delete(bookId);
+    await db.pdfBooks.delete(bookId);
+  });
 }
 
 export async function recordFocusActivity(minutes = 25) {

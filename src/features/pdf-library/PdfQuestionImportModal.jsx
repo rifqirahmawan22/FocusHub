@@ -7,6 +7,7 @@ import {
   extractQuestionsFromPages,
   saveQuestionsToBank,
 } from '../../services/pdfQuestionImport';
+import { getPdfFileData } from '../../db/database';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
@@ -51,7 +52,9 @@ export default function PdfQuestionImportModal({
         if (book.fileType === 'markdown') {
           pages = [{ page: 1, text: book.markdownText || '' }];
         } else {
-          pages = await extractPdfPages(book.fileData, ({ current, total }) => {
+          const fileData = await getPdfFileData(book.id);
+          if (!fileData) throw new Error('Berkas PDF tidak ditemukan di penyimpanan.');
+          pages = await extractPdfPages(fileData, ({ current, total }) => {
             if (token.cancelled) return;
             setProgress({
               label: `Membaca teks halaman ${current}/${total}...`,
