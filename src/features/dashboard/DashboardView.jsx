@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { db } from '../../db/database';
 import { getDaysRemaining, formatTargetDate } from '../../utils/dateUtils';
 import { SKD_RULES } from '../cpns-quiz/skdCurriculum';
+import DailyHero from './DailyHero';
 
 const STAGE_INDEX = {
   applied: 1,
@@ -167,34 +168,18 @@ export default function DashboardView({
   return (
     <>
       {/* HERO BAND */}
-      <section className="hero-band">
-        <div className="daun-container hero-grid">
-          <div className="hero-left">
-            <div className="countdown-line">
-              <span className="t-28">Tersisa</span>
-              <span className="t-200 countdown-num">{displayDays}</span>
-              <span className="t-48">hari</span>
-            </div>
-            <p className="t-17 tabular">
-              {targets?.cpnsTitle || 'SKD CPNS'}, {formatTargetDate(targets?.cpnsDate)}. Hari ke-
-              {currentDayNum} dari {totalWindow}.
-            </p>
-          </div>
-
-          <div className="hero-right">
-            <div className="hero-actions">
-              <button type="button" onClick={onStartDailyQuiz} className="btn btn-lime">
-                Mulai latihan 10 soal
-              </button>
-              <button type="button" onClick={onTriggerFocus} className="btn btn-outline-light">
-                Mode fokus 25 menit
-              </button>
-            </div>
-            <p className="t-14">{weakestMessage}</p>
-          </div>
-        </div>
-      </section>
-
+      <DailyHero
+      daysLeft={displayDays}
+      dayNum={currentDayNum}
+      totalDays={totalWindow}
+      title={targets?.cpnsTitle || 'SKD CPNS'}
+      dateLabel={formatTargetDate(targets?.cpnsDate)}
+      message={weakestMessage}
+      anchor={targets?.focusAnchor}
+      onStartQuiz={onStartDailyQuiz}
+      onFocus={onTriggerFocus}
+       />
+       
       {/* MAIN CONTENT ON GROUND */}
       <main className="daun-container py-14 pb-20 flex flex-col gap-14">
         {/* LINTASAN RIBBON + KATALON TRACK */}

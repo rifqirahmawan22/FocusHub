@@ -1,0 +1,211 @@
+.hero-band {
+  overflow-x: clip;
+}
+
+.dh-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.dh-left {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tc-stack {
+  display: grid;
+  min-height: 260px;
+}
+
+.tc-stack > * {
+  grid-area: 1 / 1;
+}
+
+.tc-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground, #E8EEE3);
+  color: var(--ink, #0F1A12);
+}
+
+.tc-under > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+}
+
+.tc-under .tc-quote mark {
+  background-size: 100% 100%;
+  animation: none;
+}
+
+.tc-top {
+  transform-origin: top right;
+  transition: transform 150ms ease-out;
+}
+
+/* Matikan transisi saat jari/mouse sedang menarik kartu agar gerakan 1:1 tanpa lag */
+.tc-top.is-dragging {
+  transition: none;
+}
+
+/* Garis tepi tipis hanya saat kertas terlepas/ditarik agar terpisah tegas dari lembar bawah */
+.tc-top.is-dragging,
+.tc-top.tc-fall {
+  outline: 1px solid rgba(15, 26, 18, 0.16);
+}
+
+/* garis perforasi + pegangan tarik */
+.tc-grip {
+  padding: 22px 28px 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: radial-gradient(circle, var(--ink, #0F1A12) 3px, transparent 3.5px)
+    center -5px / 16px 10px repeat-x;
+}
+
+.tc-grip:active {
+  cursor: grabbing;
+}
+
+.tc-day {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(30px, 3.2vw, 40px);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tc-quote {
+  flex: 1;
+  padding: 16px 28px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(25px, 2.6vw, 32px);
+  line-height: 1.14;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.tc-quote mark {
+  color: inherit;
+  padding: 0 3px;
+  background: linear-gradient(var(--lime, #B7E22E), var(--lime, #B7E22E))
+    left center / 0% 92% no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: tc-sweep 600ms 250ms ease-out forwards;
+}
+
+.tc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 0 28px 20px;
+  font-size: 14px;
+}
+
+.tc-tear {
+  background: transparent;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink, #0F1A12);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+  /* Perluas area ketuk di layar sentuh tanpa mengubah posisi visual */
+  padding: 6px 2px 3px;
+  margin: -6px -2px 0;
+  transition: opacity 120ms ease;
+}
+
+.tc-tear:hover {
+  opacity: 0.7;
+}
+
+.tc-tear:focus-visible {
+  outline: 2px solid var(--ink, #0F1A12);
+  outline-offset: 3px;
+}
+
+.tc-edge {
+  display: block;
+  height: 4px;
+  background: var(--ground, #E8EEE3);
+  border-top: 1px solid var(--grey, #7A857C);
+}
+
+.tc-fall {
+  z-index: 1;
+  pointer-events: none;
+  animation: tc-fall 320ms cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+}
+
+@keyframes tc-fall {
+  30% {
+    transform: rotate(6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(90px) rotate(11deg);
+    opacity: 0;
+  }
+}
+
+@keyframes tc-sweep {
+  to {
+    background-size: 100% 92%;
+  }
+}
+
+@media (max-width: 960px) {
+  .dh-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .tc {
+    order: -1;
+  }
+
+  .tc-stack {
+    min-height: 220px;
+  }
+
+  .tc-grip {
+    padding: 20px 20px 0;
+  }
+
+  .tc-quote {
+    padding: 14px 20px;
+  }
+
+  .tc-foot {
+    padding: 0 20px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-top {
+    transition: none;
+  }
+
+  .tc-fall {
+    animation: none;
+  }
+
+  .tc-quote mark {
+    animation: none;
+    background-size: 100% 92%;
+  }
+}
