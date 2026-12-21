@@ -1,597 +1,358 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import {
-  DndContext,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  useDroppable,
-  useDraggable,
-  DragOverlay,
-} from '@dnd-kit/core';
-import {
-  Plus,
-  Search,
-  ExternalLink,
-  Calendar,
-  LayoutGrid,
-  Table as TableIcon,
-  Trash2,
-  GripVertical,
-} from 'lucide-react';
-import { Card, Badge, SlideOverDrawer } from '../../components/ui/Primitives';
+import React, { useState, useMemo, useEffect, useCallback, Fragment } from 'react';
+import { DndContext, PointerSensor, useSensor, useSensors, useDroppable, useDraggable, DragOverlay } from '@dnd-kit/core';
+import { GripVertical } from 'lucide-react';
 import { db } from '../../db/database';
-import { formatRelativeDays } from '../../utils/dateUtils';
+import { formatRelativeDays, getDaysRemaining, toDateKey } from '../../utils/dateUtils';
+import './jobTracker.css';
 
 const COLUMNS = [
-  { id: 'applied', label: 'Applied', badge: 'slate', dot: 'bg-outline' },
-  { id: 'tes', label: 'Tes', badge: 'primary', dot: 'bg-primary' },
-  { id: 'wawancara', label: 'Wawancara', badge: 'warning', dot: 'bg-warning' },
-  { id: 'offering', label: 'Offering', badge: 'success', dot: 'bg-success' },
-  { id: 'rejected', label: 'Rejected', badge: 'error', dot: 'bg-error' },
+  { id: 'applied', label: 'Applied', step: 1 },
+  { id: 'tes', label: 'Tes', step: 2 },
+  { id: 'wawancara', label: 'Wawancara', step: 3 },
+  { id: 'offering', label: 'Offering', step: 4 },
+  { id: 'rejected', label: 'Ditolak', step: 0 },
 ];
+const PORTALS = ['LinkedIn', 'JobStreet', 'Kalibrr', 'Glints', 'Karirhub', 'Tech in Asia', 'Company Web'];
+const today = () => new Date().toISOString().split('T')[0];
+const emptyForm = () => ({ company: '', position: 'QA Engineer', portal: 'LinkedIn', status: 'applied', appliedDate: today(), nextDate: '', jobUrl: '', notes: '' });
+const fmt = (s, opts) => new Date(`${s}T00:00:00`).toLocaleDateString('id-ID', opts);
+const shortDay = (s) => fmt(s, { weekday: 'long', day: 'numeric', month: 'short' });
+const labelOf = (id) => COLUMNS.find((c) => c.id === id)?.label || id;
 
-const PORTAL_SUGGESTIONS = ['LinkedIn', 'JobStreet', 'Kalibrr', 'Glints', 'Tech in Asia', 'Karirhub', 'Company Web'];
-
-function DraggableJobCard({ job, onSelect, onMoveStage }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: String(job.id),
-    data: { job },
-  });
-
-  const style = transform
-    ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
-    : undefined;
-
+function Entry({ job, onSelect, onMoveStage }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: String(job.id), data: { job } });
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`rounded-lg border border-outline-variant bg-surface-container p-3.5 shadow-sm transition-colors hover:border-primary ${
-        isDragging ? 'opacity-40' : ''
-      }`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div onClick={() => onSelect(job)} className="min-w-0 flex-1 cursor-pointer">
-          <div className="flex items-center gap-1.5">
-            <Badge variant="primary">{job.portal || 'Portal'}</Badge>
-            <span className="text-[11px] text-on-surface-variant">
-              {formatRelativeDays(job.appliedDate)}
-            </span>
-          </div>
-          <h4 className="mt-2 text-sm font-bold text-on-surface truncate">{job.company}</h4>
-          <p className="text-xs text-on-surface-variant truncate">{job.position}</p>
-        </div>
-
-        <button
-          type="button"
-          {...listeners}
-          {...attributes}
-          className="cursor-grab active:cursor-grabbing rounded p-1 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
-          title="Seret untuk pindahkan kolom"
-        >
-          <GripVertical className="h-4 w-4" />
+    <article ref={setNodeRef} className={`job-entry ${isDragging ? 'dragging' : ''}`}>
+      <div className="job-row">
+        <button type="button" className="job-company" onClick={() => onSelect(job)}>{job.company}</button>
+        <button type="button" {...listeners} {...attributes} className="job-grip" aria-label={`Seret ${job.company}`}>
+          <GripVertical size={14} />
         </button>
       </div>
-
-      {job.notes && (
-        <p
-          onClick={() => onSelect(job)}
-          className="mt-2 cursor-pointer text-[11px] text-on-surface-variant line-clamp-2 border-t border-outline-variant pt-2"
-        >
-          {job.notes}
-        </p>
+      <span className="t-14">{job.position}</span>
+      <span className="t-12 muted tabular">{job.portal || 'Portal'}, {formatRelativeDays(job.appliedDate)}</span>
+      {job.notes && <p className="t-12 job-note" onClick={() => onSelect(job)}>{job.notes}</p>}
+      {job.nextDate && (
+        <div className="job-deadline"><span aria-hidden="true" />{shortDay(job.nextDate)}</div>
       )}
-
-      <div className="mt-2.5 flex items-center justify-between gap-2 pt-1">
-        <select
-          value={job.status}
-          onChange={(e) => onMoveStage(job.id, e.target.value)}
-          className="rounded border border-outline-variant bg-surface-container-low px-2 py-1 text-[11px] font-bold text-on-surface focus:border-primary focus:outline-none"
-        >
+      <div className="job-links">
+        <select className="job-move" value={job.status} aria-label="Pindah tahap" onChange={(e) => onMoveStage(job.id, e.target.value)}>
           {COLUMNS.map((c) => (
-            <option key={c.id} value={c.id}>
-              → {c.label}
-            </option>
+            <option key={c.id} value={c.id}>{c.id === job.status ? 'Pindah tahap' : c.label}</option>
           ))}
         </select>
+        {job.jobUrl && <a className="text-link job-small" href={job.jobUrl} target="_blank" rel="noreferrer">Buka lowongan</a>}
+      </div>
+    </article>
+  );
+}
 
-        {job.jobUrl && (
-          <a
-            href={job.jobUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="text-on-surface-variant hover:text-primary p-1"
-            title="Buka Link Lowongan"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        )}
+function Column({ column, jobs, dragging, ...actions }) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  const target = isOver && dragging && dragging.status !== column.id;
+  return (
+    <div ref={setNodeRef} className={`job-col ${target ? 'target' : ''}`}>
+      {target && <span className="job-drop">Lepas untuk pindah ke {column.label}</span>}
+      <div className="job-row job-baseline">
+        <h2 className="t-28">{column.label}</h2>
+        <span className="t-17 tabular">{jobs.length}</span>
+      </div>
+      <div className="job-track">
+        {column.step ? [1, 2, 3, 4].map((n) => <i key={n} className={n <= column.step ? 'on' : ''} />) : <b />}
+      </div>
+      <div>
+        {jobs.map((job) => <Entry key={job.id} job={job} {...actions} />)}
+        {jobs.length === 0 && <p className="job-entry t-12 muted">Kosong, seret lamaran ke sini</p>}
       </div>
     </div>
   );
 }
 
-function KanbanColumn({ column, jobs, onSelect, onMoveStage }) {
-  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+function Drawer({ initial, onClose, onSave, onDelete }) {
+  const [form, setForm] = useState(initial);
+  const [confirming, setConfirming] = useState(false);
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const editing = Boolean(initial.id);
+
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const field = (key, label, props = {}, Tag = 'input') => (
+    <label className="job-field">
+      <span>{label}</span>
+      <Tag value={form[key]} onChange={set(key)} {...props} />
+    </label>
+  );
+  const stage = (c) => (
+    <button key={c.id} type="button" role="radio" aria-checked={form.status === c.id}
+      onClick={() => setForm((f) => ({ ...f, status: c.id }))}>
+      {c.id === 'rejected' && <b aria-hidden="true" />}{c.label}
+    </button>
+  );
 
   return (
-    <div
-      ref={setNodeRef}
-      className={`flex flex-col rounded-xl border p-3 min-h-[420px] transition-colors ${
-        isOver
-          ? 'border-primary bg-primary-container/30'
-          : 'border-outline-variant bg-surface-container-low'
-      }`}
-    >
-      <div className="mb-3 flex items-center justify-between px-1">
-        <div className="flex items-center gap-2">
-          <span className={`h-2 w-2 rounded-full ${column.dot}`} />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface">
-            {column.label}
-          </h3>
-        </div>
-        <span className="rounded-full bg-surface-container border border-outline-variant px-2 py-0.5 font-mono text-xs font-bold text-on-surface-variant tabular-nums">
-          {jobs.length}
-        </span>
-      </div>
-
-      <div className="space-y-2.5 flex-1">
-        {jobs.map((job) => (
-          <DraggableJobCard
-            key={job.id}
-            job={job}
-            onSelect={onSelect}
-            onMoveStage={onMoveStage}
-          />
-        ))}
-        {jobs.length === 0 && (
-          <div className="flex h-28 items-center justify-center rounded-lg border border-dashed border-outline-variant text-[11px] text-on-surface-variant">
-            Kosong — seret kartu ke sini
+    <>
+      <div className="job-scrim" onClick={onClose} />
+      <aside className="job-drawer" role="dialog" aria-modal="true" aria-label={editing ? 'Ubah lamaran' : 'Tambah lamaran'}>
+        <header className="job-row job-drawer-head">
+          <div>
+            <h2 className="t-28">{editing ? 'Ubah lamaran' : 'Tambah lamaran'}</h2>
+            <p className="t-14">Catat portal, posisi, dan tahap rekrutmen.</p>
           </div>
-        )}
+          <button type="button" className="text-link" onClick={onClose}>Tutup</button>
+        </header>
+
+        <form id="job-form" className="job-drawer-body" onSubmit={(e) => { e.preventDefault(); onSave(form); }}>
+          {field('company', 'Nama perusahaan', { required: true, autoFocus: true, placeholder: 'Contoh: PT Teknologi Nusantara' })}
+          {field('position', 'Posisi yang dilamar', { required: true, placeholder: 'Contoh: QA Automation Engineer' })}
+          <div className="job-two">
+            <div>
+              {field('portal', 'Portal')}
+              <div className="job-links job-wrap">
+                {PORTALS.map((p) => (
+                  <button key={p} type="button" className="text-link job-small" onClick={() => setForm((f) => ({ ...f, portal: p }))}>{p}</button>
+                ))}
+              </div>
+            </div>
+            {field('appliedDate', 'Tanggal apply', { type: 'date' })}
+          </div>
+          <div className="job-field" role="radiogroup" aria-label="Tahap lamaran">
+            <span>Tahap saat ini</span>
+            <div className="job-segments">{COLUMNS.slice(0, 4).map(stage)}</div>
+            <div className="job-rejected">{stage(COLUMNS[4])}</div>
+          </div>
+          {field('nextDate', 'Jadwal tahap berikutnya (opsional)', { type: 'date' })}
+          {field('jobUrl', 'Link lowongan (opsional)', { type: 'url', placeholder: 'https://linkedin.com/jobs/...' })}
+          {field('notes', 'Catatan tahapan', { rows: 4, placeholder: 'Kontak HR, jadwal tes, tech stack, poin evaluasi' }, 'textarea')}
+        </form>
+
+        <footer className="job-row job-drawer-foot">
+          {confirming ? (
+            <>
+              <strong className="t-14">Hapus lamaran ini?</strong>
+              <div className="job-links">
+                <button type="button" className="text-link" onClick={onDelete}>Ya, hapus</button>
+                <button type="button" className="text-link muted" onClick={() => setConfirming(false)}>Batal</button>
+              </div>
+            </>
+          ) : (
+            <>
+              {editing ? <button type="button" className="text-link muted" onClick={() => setConfirming(true)}>Hapus</button> : <span />}
+              <div className="job-links">
+                <button type="button" className="text-link" onClick={onClose}>Batal</button>
+                <button type="submit" form="job-form" className="btn btn-lime">{editing ? 'Simpan perubahan' : 'Simpan lamaran'}</button>
+              </div>
+            </>
+          )}
+        </footer>
+      </aside>
+    </>
+  );
+}
+
+function Lintasan({ jobs, next }) {
+  const count = (list) => jobs.filter((j) => list.includes(j.status)).length;
+  const tes = count(['tes', 'wawancara', 'offering']);
+  const interview = count(['wawancara', 'offering']);
+  const offering = count(['offering']);
+  const pct = (n) => (jobs.length ? Math.round((n / jobs.length) * 100) : 0);
+
+  const perDay = {};
+  jobs.forEach((j) => { perDay[j.appliedDate] = (perDay[j.appliedDate] || 0) + 1; });
+  const ahead = next && next.days > 0 && next.days <= 14 ? next.days : 0;
+  const cells = Array.from({ length: 60 + ahead }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + i - 59);
+    const key = toDateKey(d);
+    const mark = i === 59 || (ahead > 0 && i === 59 + ahead);
+    return { key, cls: mark ? 'mark' : `l${Math.min(4, perDay[key] || 0)}` };
+  });
+  const months = [...new Set(cells.map((c) => fmt(c.key, { month: 'short' })))];
+
+  return (
+    <section className="cpns-sec-grid">
+      <div className="cpns-sec-title"><h2 className="t-28">Lintasan lamaran</h2></div>
+      <div className="cpns-sec-body">
+        <h3 className="t-28 tabular">Dari {jobs.length} lamaran, {interview} sampai wawancara dan {offering} sudah offering</h3>
+        <div>
+          <div className="job-ribbon" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }} aria-label="Aktivitas lamaran 60 hari terakhir">
+            {cells.map((c) => <span key={c.key} className={c.cls} title={`${fmt(c.key, { day: 'numeric', month: 'short' })}: ${perDay[c.key] || 0} lamaran`} />)}
+          </div>
+          <div className="job-row t-12 muted job-legend">
+            <span>{months.join('  ·  ')}</span>
+            <span className="job-ribbon">
+              {[0, 1, 2, 3, 4].map((n) => <Fragment key={n}><span className={`l${n}`} />{n === 4 ? '4+ lamaran per hari' : n}</Fragment>)}
+            </span>
+          </div>
+          <p className="t-12 muted">Kotak lime: hari ini{ahead ? ` dan jadwal ${shortDay(next.job.nextDate)}` : ''}.</p>
+        </div>
+        <div className="job-funnel">
+          {[['Dilamar', jobs.length], ['Sampai tes', tes], ['Sampai wawancara', interview], ['Offering', offering]].map(([label, n], i) => (
+            <div key={label}>
+              <strong className="t-14 tabular">{label} {n}{i ? ` (${pct(n)}%)` : ''}</strong>
+              <div><span style={{ width: `${pct(n)}%` }} /></div>
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
 export default function JobTrackerView({ jobs = [], quickAddTrigger = 0, onClearQuickAdd }) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [search, setSearch] = useState('');
   const [portalFilter, setPortalFilter] = useState('ALL');
   const [viewMode, setViewMode] = useState('kanban');
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editingJob, setEditingJob] = useState(null);
-  const [activeDragJob, setActiveDragJob] = useState(null);
+  const [drawer, setDrawer] = useState(null);
+  const [dragging, setDragging] = useState(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  const [company, setCompany] = useState('');
-  const [position, setPosition] = useState('');
-  const [portal, setPortal] = useState('LinkedIn');
-  const [status, setStatus] = useState('applied');
-  const [appliedDate, setAppliedDate] = useState(new Date().toISOString().split('T')[0]);
-  const [jobUrl, setJobUrl] = useState('');
-  const [notes, setNotes] = useState('');
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
-  );
-
-  const openAddDrawer = useCallback(() => {
-    setEditingJob(null);
-    setCompany('');
-    setPosition('QA Engineer');
-    setPortal('LinkedIn');
-    setStatus('applied');
-    setAppliedDate(new Date().toISOString().split('T')[0]);
-    setJobUrl('');
-    setNotes('');
-    setDrawerOpen(true);
-  }, []);
+  const openAdd = useCallback(() => setDrawer(emptyForm()), []);
+  const openEdit = (job) => setDrawer({
+    ...emptyForm(),
+    ...Object.fromEntries(Object.entries(job).filter(([, v]) => v)),
+  });
+  const close = useCallback(() => setDrawer(null), []);
 
   useEffect(() => {
     if (quickAddTrigger > 0) {
-      openAddDrawer();
+      openAdd();
       onClearQuickAdd?.();
     }
-  }, [quickAddTrigger, openAddDrawer, onClearQuickAdd]);
+  }, [quickAddTrigger, openAdd, onClearQuickAdd]);
 
-  const filteredJobs = useMemo(() => {
-    return jobs.filter((j) => {
-      const matchesSearch =
-        !searchQuery.trim() ||
-        j.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        j.position.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesPortal = portalFilter === 'ALL' || j.portal === portalFilter;
-      return matchesSearch && matchesPortal;
-    });
-  }, [jobs, searchQuery, portalFilter]);
+  const q = search.trim().toLowerCase();
+  const filtered = jobs.filter((j) =>
+    (!q || j.company.toLowerCase().includes(q) || j.position.toLowerCase().includes(q)) &&
+    (portalFilter === 'ALL' || j.portal === portalFilter));
+  const portals = [...new Set(jobs.map((j) => j.portal).filter(Boolean))];
 
-  const totalCount = jobs.length;
-  const tesOrMore = jobs.filter((j) =>
-    ['tes', 'wawancara', 'offering'].includes(j.status)
-  ).length;
-  const interviewOrMore = jobs.filter((j) =>
-    ['wawancara', 'offering'].includes(j.status)
-  ).length;
-  const tesRate = totalCount > 0 ? Math.round((tesOrMore / totalCount) * 100) : 0;
-  const interviewRate = totalCount > 0 ? Math.round((interviewOrMore / totalCount) * 100) : 0;
+  const next = useMemo(() => jobs
+    .filter((j) => j.nextDate && j.status !== 'rejected')
+    .map((job) => ({ job, days: getDaysRemaining(job.nextDate) }))
+    .filter((x) => x.days !== null && x.days >= 0)
+    .sort((a, b) => a.days - b.days)[0], [jobs]);
 
-  const uniquePortals = useMemo(() => {
-    const set = new Set(jobs.map((j) => j.portal).filter(Boolean));
-    return Array.from(set);
-  }, [jobs]);
-
-  const openEditDrawer = (job) => {
-    setEditingJob(job);
-    setCompany(job.company || '');
-    setPosition(job.position || '');
-    setPortal(job.portal || 'LinkedIn');
-    setStatus(job.status || 'applied');
-    setAppliedDate(job.appliedDate || new Date().toISOString().split('T')[0]);
-    setJobUrl(job.jobUrl || '');
-    setNotes(job.notes || '');
-    setDrawerOpen(true);
-  };
-
-  const handleSaveJob = async (e) => {
-    e.preventDefault();
-    if (!company.trim() || !position.trim()) return;
-
+  const save = async (form) => {
+    const company = form.company.trim();
+    const position = form.position.trim();
+    if (!company || !position) return;
     const payload = {
-      company: company.trim(),
-      position: position.trim(),
-      portal: portal.trim() || 'Lainnya',
-      status,
-      appliedDate,
-      jobUrl: jobUrl.trim(),
-      notes: notes.trim(),
+      company, position,
+      portal: form.portal.trim() || 'Lainnya',
+      status: form.status,
+      appliedDate: form.appliedDate,
+      nextDate: form.nextDate,
+      jobUrl: form.jobUrl.trim(),
+      notes: form.notes.trim(),
       updatedAt: new Date().toISOString(),
     };
-
-    if (editingJob?.id) {
-      await db.jobs.update(editingJob.id, payload);
-    } else {
-      await db.jobs.add(payload);
-    }
-    setDrawerOpen(false);
+    if (form.id) await db.jobs.update(form.id, payload);
+    else await db.jobs.add(payload);
+    close();
   };
 
-  const handleDeleteJob = async () => {
-    if (editingJob?.id) {
-      await db.jobs.delete(editingJob.id);
-      setDrawerOpen(false);
-    }
+  const remove = async () => {
+    if (!drawer?.id) return;
+    await db.jobs.delete(drawer.id);
+    close();
   };
 
-  const handleMoveStage = async (jobId, newStatus) => {
-    await db.jobs.update(jobId, {
-      status: newStatus,
-      updatedAt: new Date().toISOString(),
-    });
-  };
+  const moveStage = (id, status) => db.jobs.update(id, { status, updatedAt: new Date().toISOString() });
 
-  const handleDragStart = (event) => {
-    setActiveDragJob(event.active?.data?.current?.job || null);
-  };
-
-  const handleDragEnd = async (event) => {
-    setActiveDragJob(null);
-    const { active, over } = event;
+  const dragEnd = async ({ active, over }) => {
+    setDragging(null);
     if (!over) return;
-    const jobId = Number(active.id);
-    const targetColumn = over.id;
-    const job = jobs.find((j) => j.id === jobId);
-    if (job && job.status !== targetColumn && COLUMNS.some((c) => c.id === targetColumn)) {
-      await handleMoveStage(jobId, targetColumn);
-    }
+    const job = jobs.find((j) => j.id === Number(active.id));
+    if (job && job.status !== over.id && COLUMNS.some((c) => c.id === over.id)) await moveStage(job.id, over.id);
   };
 
   return (
-    <div className="space-y-5">
-      <Card className="p-4 lg:p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs">
-              <span className="text-on-surface-variant">Total Apply: </span>
-              <strong className="font-mono text-on-surface">{totalCount}</strong>
-            </div>
-            <div className="rounded-lg bg-primary-container text-on-primary-container px-3 py-1.5 text-xs">
-              <span>Tembus Tes: </span>
-              <strong className="font-mono">{tesRate}%</strong>
-            </div>
-            <div className="rounded-lg bg-warning-container text-on-warning-container px-3 py-1.5 text-xs">
-              <span>Tembus Wawancara: </span>
-              <strong className="font-mono">{interviewRate}%</strong>
-            </div>
+    <>
+      <section className="hero-band cpns-hero cpns-fullbleed -mt-8">
+        <div className="daun-container hero-grid">
+          <div className="hero-left">
+            <div className="t-200 countdown-num">{next ? next.days : jobs.length}</div>
+            <p className="t-17 tabular">
+              {next ? `${next.days === 0 ? 'hari, jadwalnya hari ini' : 'hari lagi'}: ${labelOf(next.job.status).toLowerCase()}, ${shortDay(next.job.nextDate)}` : 'lamaran tercatat'}
+            </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-on-surface-variant" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari perusahaan / posisi..."
-                className="rounded-lg border border-outline-variant bg-surface-container-low pl-8 pr-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none w-48"
-              />
+          <div className="hero-right">
+            <h1 className="t-48">{next ? `${labelOf(next.job.status)} di ${next.job.company}` : 'Belum ada jadwal terdekat'}</h1>
+            <p className="t-17">
+              {next ? `Posisi ${next.job.position}, lamaran via ${next.job.portal}.` : 'Isi jadwal tahap berikutnya pada lamaran agar hitung mundurnya muncul di sini.'}
+            </p>
+            <div className="hero-actions">
+              <button type="button" className="btn btn-lime" onClick={openAdd}>Tambah lamaran</button>
+              {next && <button type="button" className="btn btn-outline-light" onClick={() => openEdit(next.job)}>Buka lamaran ini</button>}
             </div>
-
-            <select
-              value={portalFilter}
-              onChange={(e) => setPortalFilter(e.target.value)}
-              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-            >
-              <option value="ALL">Semua Portal</option>
-              {uniquePortals.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-
-            <div className="inline-flex rounded-lg border border-outline-variant bg-surface-container-low p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode('kanban')}
-                className={`rounded p-1.5 ${
-                  viewMode === 'kanban'
-                    ? 'bg-primary text-on-primary'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-                title="Tampilan Kanban"
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`rounded p-1.5 ${
-                  viewMode === 'table'
-                    ? 'bg-primary text-on-primary'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-                title="Tampilan Tabel"
-              >
-                <TableIcon className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={openAddDrawer}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary text-on-primary hover:opacity-90 px-4 py-2 text-xs font-bold"
-            >
-              <Plus className="h-4 w-4" />
-              Tambah Lamaran
-            </button>
           </div>
         </div>
-      </Card>
+      </section>
 
-      {viewMode === 'kanban' ? (
-        <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-          <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
-            {COLUMNS.map((col) => (
-              <KanbanColumn
-                key={col.id}
-                column={col}
-                jobs={filteredJobs.filter((j) => j.status === col.id)}
-                onSelect={openEditDrawer}
-                onMoveStage={handleMoveStage}
-              />
+      <div className="job-main">
+        <div className="job-tabs">
+          <div role="tablist" aria-label="Tampilan lamaran">
+            {[['kanban', 'Papan'], ['table', 'Tabel']].map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={viewMode === id} onClick={() => setViewMode(id)}>{label}</button>
             ))}
           </div>
-
-          <DragOverlay>
-            {activeDragJob ? (
-              <div className="rounded-lg border border-primary bg-surface-container p-3.5 shadow-2xl w-64">
-                <Badge variant="primary">{activeDragJob.portal}</Badge>
-                <h4 className="mt-2 text-sm font-bold text-on-surface">
-                  {activeDragJob.company}
-                </h4>
-                <p className="text-xs text-on-surface-variant">{activeDragJob.position}</p>
-              </div>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
-      ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-outline-variant bg-surface-container-low text-on-surface-variant uppercase">
-              <tr>
-                <th className="px-4 py-3">Perusahaan</th>
-                <th className="px-4 py-3">Posisi</th>
-                <th className="px-4 py-3">Sumber Portal</th>
-                <th className="px-4 py-3">Tanggal Apply</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Catatan</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant">
-              {filteredJobs.map((job) => {
-                const col = COLUMNS.find((c) => c.id === job.status) || COLUMNS[0];
-                return (
-                  <tr
-                    key={job.id}
-                    onClick={() => openEditDrawer(job)}
-                    className="cursor-pointer hover:bg-surface-container-low/60"
-                  >
-                    <td className="px-4 py-3 font-bold text-on-surface">{job.company}</td>
-                    <td className="px-4 py-3 text-on-surface-variant">{job.position}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant="primary">{job.portal}</Badge>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-on-surface-variant">{job.appliedDate}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant={col.badge}>{col.label}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-on-surface-variant max-w-xs truncate">
-                      {job.notes || '-'}
-                    </td>
-                  </tr>
-                );
-              })}
-              {filteredJobs.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-on-surface-variant">
-                    Belum ada data lamaran yang cocok.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </Card>
-      )}
-
-      <SlideOverDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        title={editingJob ? 'Detail & Update Lamaran' : 'Tambah Lamaran Baru'}
-        subtitle="Catat sumber portal, posisi, dan progres tahapan rekrutmen"
-      >
-        <form onSubmit={handleSaveJob} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-on-surface-variant mb-1">
-              Nama Perusahaan *
-            </label>
-            <input
-              type="text"
-              required
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-              placeholder="Contoh: PT Teknologi Nusantara"
-              className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-            />
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari perusahaan atau posisi" aria-label="Cari perusahaan atau posisi" />
+            <select value={portalFilter} onChange={(e) => setPortalFilter(e.target.value)} aria-label="Filter portal">
+              <option value="ALL">Semua portal</option>
+              {portals.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
           </div>
+        </div>
 
-          <div>
-            <label className="block text-xs font-bold text-on-surface-variant mb-1">
-              Posisi yang Dilamar *
-            </label>
-            <input
-              type="text"
-              required
-              value={position}
-              onChange={(e) => setPosition(e.target.value)}
-              placeholder="Contoh: QA Automation Engineer (Katalon)"
-              className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-on-surface-variant mb-1">
-                Sumber Web / Portal
-              </label>
-              <input
-                type="text"
-                list="portal-list"
-                value={portal}
-                onChange={(e) => setPortal(e.target.value)}
-                className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-              <datalist id="portal-list">
-                {PORTAL_SUGGESTIONS.map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-on-surface-variant mb-1">
-                Tanggal Apply
-              </label>
-              <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-on-surface-variant pointer-events-none" />
-                <input
-                  type="date"
-                  value={appliedDate}
-                  onChange={(e) => setAppliedDate(e.target.value)}
-                  className="w-full rounded-lg border border-outline-variant bg-surface-container-low pl-8 pr-2 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-on-surface-variant mb-1">
-              Tahap Saat Ini
-            </label>
-            <div className="grid grid-cols-3 gap-2">
+        {viewMode === 'kanban' ? (
+          <DndContext sensors={sensors} onDragStart={(e) => setDragging(e.active.data.current?.job || null)} onDragEnd={dragEnd} onDragCancel={() => setDragging(null)}>
+            <div className="job-board">
               {COLUMNS.map((col) => (
-                <button
-                  key={col.id}
-                  type="button"
-                  onClick={() => setStatus(col.id)}
-                  className={`rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors ${
-                    status === col.id
-                      ? 'border-primary bg-primary-container text-on-primary-container'
-                      : 'border-outline-variant bg-surface-container-low text-on-surface-variant hover:border-primary/50'
-                  }`}
-                >
-                  {col.label}
-                </button>
+                <Column key={col.id} column={col} dragging={dragging} jobs={filtered.filter((j) => j.status === col.id)} onSelect={openEdit} onMoveStage={moveStage} />
               ))}
             </div>
+            <DragOverlay>
+              {dragging && (
+                <div className="job-overlay">
+                  <strong className="t-14">{dragging.company}</strong>
+                  <div className="t-14">{dragging.position}</div>
+                  <div className="t-12 muted">{dragging.portal}</div>
+                </div>
+              )}
+            </DragOverlay>
+          </DndContext>
+        ) : (
+          <div className="job-table">
+            <table>
+              <thead>
+                <tr>{['Perusahaan', 'Posisi', 'Portal', 'Tanggal apply', 'Tahap', 'Catatan'].map((h) => <th key={h}>{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {filtered.map((job) => (
+                  <tr key={job.id} onClick={() => openEdit(job)}>
+                    <td><button type="button" className="job-company">{job.company}</button></td>
+                    <td>{job.position}</td>
+                    <td>{job.portal}</td>
+                    <td className="tabular">{job.appliedDate}</td>
+                    <td>{labelOf(job.status)}</td>
+                    <td className="job-cell-note">{job.notes || '-'}</td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && <tr><td colSpan={6} className="muted">Belum ada data lamaran yang cocok.</td></tr>}
+              </tbody>
+            </table>
           </div>
+        )}
 
-          <div>
-            <label className="block text-xs font-bold text-on-surface-variant mb-1">
-              Link Lowongan (Opsional)
-            </label>
-            <input
-              type="url"
-              value={jobUrl}
-              onChange={(e) => setJobUrl(e.target.value)}
-              placeholder="https://linkedin.com/jobs/..."
-              className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-            />
-          </div>
+        <Lintasan jobs={jobs} next={next} />
+      </div>
 
-          <div>
-            <label className="block text-xs font-bold text-on-surface-variant mb-1">
-              Catatan Tahapan (Jadwal Tes, Interview, Tech Stack)
-            </label>
-            <textarea
-              rows={4}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Catat kontak HR, jadwal wawancara user, atau poin evaluasi..."
-              className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none"
-            />
-          </div>
-
-          <div className="flex items-center justify-between pt-3 border-t border-outline-variant">
-            {editingJob ? (
-              <button
-                type="button"
-                onClick={handleDeleteJob}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-error hover:bg-error-container"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Hapus
-              </button>
-            ) : (
-              <span />
-            )}
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                className="rounded-lg px-4 py-2 text-xs font-bold text-on-surface-variant hover:bg-surface-container-low"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-primary text-on-primary hover:opacity-90 px-4 py-2 text-xs font-bold"
-              >
-                {editingJob ? 'Simpan Perubahan' : 'Simpan Lamaran'}
-              </button>
-            </div>
-          </div>
-        </form>
-      </SlideOverDrawer>
-    </div>
+      {drawer && <Drawer initial={drawer} onClose={close} onSave={save} onDelete={remove} />}
+    </>
   );
 }

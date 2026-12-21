@@ -1,394 +1,259 @@
-import React, { useState, useMemo } from 'react';
-import {
-  CheckCircle2,
-  Circle,
-  ChevronDown,
-  ChevronRight,
-  Plus,
-  Bug,
-  Code2,
-  FileText,
-  Trash2,
-  Copy,
-  Check,
-} from 'lucide-react';
-import { Card, Badge, ProgressBar } from '../../components/ui/Primitives';
+import React, { useState, useMemo, useRef } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Check } from 'lucide-react';
 import { db } from '../../db/database';
-import { formatRelativeDays } from '../../utils/dateUtils';
+import { formatRelativeDays, getDaysRemaining, formatTargetDate } from '../../utils/dateUtils';
+import './qaRoadmap.css';
 
-export default function QaRoadmapView({ qaTopics = [], qaLogs = [] }) {
-  const [selectedTopicId, setSelectedTopicId] = useState(null);
-  const [expandedModules, setExpandedModules] = useState({ 1: true, 2: true, 3: true });
+const TYPES = [
+  { id: 'practice', label: 'Catatan praktik atau test case', short: 'Catatan praktik', hint: 'Contoh: Skenario login positif dan negatif WebUI' },
+  { id: 'error_solution', label: 'Log error dan solusi', short: 'Error dan solusi', hint: 'Contoh: ElementClickInterceptedException pada tombol Submit' },
+];
+const EMPTY = { type: 'practice', title: '', content: '', snippet: '' };
 
-  const [showLogForm, setShowLogForm] = useState(false);
-  const [logType, setLogType] = useState('practice');
-  const [logTitle, setLogTitle] = useState('');
-  const [logContent, setLogContent] = useState('');
-  const [logSnippet, setLogSnippet] = useState('');
+export default function QaRoadmapView({ qaTopics = [], qaLogs = [], onTriggerFocus }) {
+  const [selectedId, setSelectedId] = useState(null);
+  const [openModules, setOpenModules] = useState({});
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState(EMPTY);
   const [copiedId, setCopiedId] = useState(null);
-
-  const completedCount = qaTopics.filter((t) => t.completed).length;
-  const readinessPercent =
-    qaTopics.length > 0 ? Math.round((completedCount / qaTopics.length) * 100) : 0;
+  const detailRef = useRef(null);
+  const targets = useLiveQuery(() => db.settings.get('targets'), [])?.value;
 
   const modules = useMemo(() => {
     const map = new Map();
-    qaTopics.forEach((topic) => {
-      if (!map.has(topic.moduleOrder)) {
-        map.set(topic.moduleOrder, {
-          moduleOrder: topic.moduleOrder,
-          moduleName: topic.moduleName,
-          items: [],
-        });
-      }
-      map.get(topic.moduleOrder).items.push(topic);
+    qaTopics.forEach((t) => {
+      if (!map.has(t.moduleOrder)) map.set(t.moduleOrder, { order: t.moduleOrder, name: t.moduleName, items: [], done: 0 });
+      const m = map.get(t.moduleOrder);
+      m.items.push(t);
+      if (t.completed) m.done += 1;
     });
-    return Array.from(map.values()).sort((a, b) => a.moduleOrder - b.moduleOrder);
+    return [...map.values()].sort((a, b) => a.order - b.order);
   }, [qaTopics]);
 
-  const activeTopic =
-    qaTopics.find((t) => t.id === selectedTopicId) || qaTopics[0] || null;
+  const total = qaTopics.length;
+  const done = qaTopics.filter((t) => t.completed).length;
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  const active = qaTopics.find((t) => t.id === selectedId) || qaTopics[0] || null;
+  const logs = active
+    ? qaLogs.filter((l) => l.topicId === active.id).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    : [];
+  const current = [...modules].reverse().find((m) => m.done > 0 && m.done < m.items.length)
+    || modules.find((m) => m.done < m.items.length);
 
-  const topicLogs = useMemo(() => {
-    if (!activeTopic) return [];
-    return qaLogs
-      .filter((l) => l.topicId === activeTopic.id)
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  }, [qaLogs, activeTopic]);
+  const daysLeft = getDaysRemaining(targets?.qaDate);
+  const days = daysLeft === null ? null : Math.max(0, daysLeft);
 
-  const toggleTopicComplete = async (topic, e) => {
-    e.stopPropagation();
-    await db.qaTopics.update(topic.id, {
-      completed: !topic.completed,
-      updatedAt: new Date().toISOString(),
-    });
+  const pin = (order, open) => setOpenModules((p) => ({ ...p, [order]: open }));
+  const select = (topic) => { setSelectedId(topic.id); pin(topic.moduleOrder, true); };
+
+  const toggle = async (topic) => {
+    pin(topic.moduleOrder, true);
+    await db.qaTopics.update(topic.id, { completed: !topic.completed, updatedAt: new Date().toISOString() });
   };
 
-  const handleAddLog = async (e) => {
-    e.preventDefault();
-    if (!activeTopic || !logTitle.trim()) return;
+  const openForm = () => {
+    setShowForm(true);
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
 
+  const save = async (e) => {
+    e.preventDefault();
+    if (!active || !form.title.trim()) return;
     await db.qaLogs.add({
-      topicId: activeTopic.id,
-      type: logType,
-      title: logTitle.trim(),
-      content: logContent.trim(),
-      codeSnippet: logSnippet.trim(),
+      topicId: active.id,
+      type: form.type,
+      title: form.title.trim(),
+      content: form.content.trim(),
+      codeSnippet: form.snippet.trim(),
       createdAt: new Date().toISOString(),
     });
-
-    setLogTitle('');
-    setLogContent('');
-    setLogSnippet('');
-    setShowLogForm(false);
+    setForm((f) => ({ ...EMPTY, type: f.type }));
+    setShowForm(false);
   };
 
-  const handleCopySnippet = (id, text) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1500);
+  const copy = async (log) => {
+    try {
+      await navigator.clipboard.writeText(log.codeSnippet);
+      setCopiedId(log.id);
+      setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      window.alert('Gagal menyalin. Salin teksnya secara manual.');
+    }
   };
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const field = (key, label, Tag, props) => (
+    <label className="qa-field">
+      <span>{label}</span>
+      <Tag value={form[key]} onChange={set(key)} {...props} />
+    </label>
+  );
 
   return (
-    <div className="space-y-5">
-      <Card className="p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Badge variant="success">QA &amp; Katalon Readiness</Badge>
-              <span className="font-mono text-xs text-on-surface-variant tabular-nums">
-                {completedCount} dari {qaTopics.length} materi selesai
-              </span>
-            </div>
-            <h2 className="font-headline text-xl font-semibold text-on-surface">
-              Kurikulum Software QA &amp; Katalon Studio
-            </h2>
+    <>
+      <section className="hero-band cpns-hero cpns-fullbleed -mt-8">
+        <div className="daun-container hero-grid">
+          <div className="hero-left">
+            <div className="t-200 countdown-num">{days ?? '--'}</div>
+            <p className="t-17 tabular">
+              {days === null ? 'Tanggal target belum diatur' : `hari menuju target siap kerja, ${formatTargetDate(targets.qaDate)}`}
+            </p>
           </div>
-
-          <div className="sm:w-72 space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-mono">
-              <span className="text-on-surface-variant">Kesiapan Kerja</span>
-              <span className="font-bold text-primary tabular-nums">{readinessPercent}%</span>
+          <div className="hero-right">
+            <h1 className="t-48 tabular">
+              {done} dari {total} materi selesai, sisa {total - done}{days === null ? '' : ` dalam ${days} hari`}
+            </h1>
+            <p className="t-17">
+              {current ? `Modul ${current.order} sedang berjalan: ${current.name}.` : 'Semua materi sudah selesai.'}
+            </p>
+            <div className="hero-actions">
+              <button type="button" className="btn btn-lime" onClick={openForm} disabled={!active}>Tambah catatan</button>
+              {onTriggerFocus && <button type="button" className="btn btn-outline-light" onClick={onTriggerFocus}>Mode fokus</button>}
             </div>
-            <ProgressBar value={readinessPercent} colorClass="bg-primary" />
           </div>
         </div>
-      </Card>
+      </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-6 space-y-3">
-          {modules.map((mod) => {
-            const isExpanded = expandedModules[mod.moduleOrder] ?? true;
-            const modDone = mod.items.filter((i) => i.completed).length;
-
-            return (
-              <Card key={mod.moduleOrder} className="overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setExpandedModules((prev) => ({
-                      ...prev,
-                      [mod.moduleOrder]: !isExpanded,
-                    }))
-                  }
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-surface-container-low transition-colors"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {isExpanded ? (
-                      <ChevronDown className="h-4 w-4 text-on-surface-variant shrink-0" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4 text-on-surface-variant shrink-0" />
-                    )}
-                    <span className="font-mono text-xs font-bold text-primary">
-                      0{mod.moduleOrder}
-                    </span>
-                    <span className="text-sm font-bold text-on-surface truncate">
-                      {mod.moduleName}
-                    </span>
+      <div className="qa-main">
+        <section className="cpns-sec-grid">
+          <div className="cpns-sec-title"><h2 className="t-28">Lintasan materi</h2></div>
+          <div className="cpns-sec-body">
+            <div className="qa-ribbon">
+              <div className="qa-groups">
+                {modules.map((m) => (
+                  <div key={m.order}>
+                    <div className="qa-cells">
+                      {m.items.map((t) => <span key={t.id} className={t.completed ? 'on' : ''} title={t.title} />)}
+                    </div>
+                    <span className="t-12 muted">Modul {m.order}</span>
                   </div>
-                  <span className="font-mono text-xs text-on-surface-variant shrink-0 tabular-nums">
-                    {modDone}/{mod.items.length}
-                  </span>
-                </button>
+                ))}
+              </div>
+              <div className="qa-ready">
+                <span className="t-14">Kesiapan kerja</span>
+                <span className="t-48 katalon-text tabular">{percent}%</span>
+              </div>
+            </div>
+          </div>
+        </section>
 
-                {isExpanded && (
-                  <div className="border-t border-outline-variant divide-y divide-outline-variant">
-                    {mod.items.map((topic) => {
-                      const isSelected = activeTopic?.id === topic.id;
-                      const logCount = qaLogs.filter((l) => l.topicId === topic.id).length;
-
-                      return (
-                        <div
-                          key={topic.id}
-                          onClick={() => setSelectedTopicId(topic.id)}
-                          className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors ${
-                            isSelected
-                              ? 'bg-primary-container/40 border-l-4 border-l-primary'
-                              : 'hover:bg-surface-container-low/60'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={(e) => toggleTopicComplete(topic, e)}
-                            className="mt-0.5 shrink-0 text-on-surface-variant hover:text-primary"
-                            title={topic.completed ? 'Tandai belum selesai' : 'Tandai selesai'}
-                          >
-                            {topic.completed ? (
-                              <CheckCircle2 className="h-5 w-5 text-primary" />
-                            ) : (
-                              <Circle className="h-5 w-5" />
-                            )}
-                          </button>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className={`text-sm font-bold ${
-                                  topic.completed
-                                    ? 'text-on-surface-variant line-through'
-                                    : 'text-on-surface'
-                                }`}
-                              >
-                                {topic.title}
-                              </span>
-                              {logCount > 0 && (
-                                <Badge variant="slate" className="shrink-0">
-                                  {logCount} log
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="mt-0.5 text-xs text-on-surface-variant leading-relaxed">
-                              {topic.description}
-                            </p>
+        <div className="qa-columns">
+          <section className="qa-curriculum">
+            <h2 className="t-28">Kurikulum</h2>
+            {modules.map((m) => {
+              const open = openModules[m.order] ?? (m.order === current?.order || m.order === active?.moduleOrder);
+              const complete = m.done === m.items.length;
+              return (
+                <div key={m.order} className="qa-module">
+                  <div className="qa-row">
+                    <div>
+                      <span className="t-14 muted">Modul {m.order}</span>
+                      <h3 className="t-17 qa-bold">{m.name}</h3>
+                    </div>
+                    <div className="qa-meta">
+                      <span className="t-14 tabular">{m.done} dari {m.items.length} selesai</span>
+                      <span className="qa-inline">
+                        {complete && <><i className="qa-mark"><Check size={10} /></i><strong className="t-14">Selesai</strong></>}
+                        <button type="button" className="text-link qa-small" aria-expanded={open} onClick={() => pin(m.order, !open)}>
+                          {open ? 'Tutup' : 'Buka'}
+                        </button>
+                      </span>
+                    </div>
+                  </div>
+                  {open && m.items.map((t) => {
+                    const count = qaLogs.filter((l) => l.topicId === t.id).length;
+                    return (
+                      <div key={t.id} className={`qa-topic ${t.completed ? 'done' : ''} ${active?.id === t.id ? 'selected' : ''}`} onClick={() => select(t)}>
+                        <button type="button" className="qa-box" aria-pressed={Boolean(t.completed)}
+                          aria-label={`Tandai ${t.title}`} onClick={(e) => { e.stopPropagation(); toggle(t); }}>
+                          {t.completed && <Check size={12} strokeWidth={3} />}
+                        </button>
+                        <div className="qa-grow">
+                          <div className="qa-row">
+                            <button type="button" className="qa-title">{t.title}</button>
+                            {count > 0 && <span className="t-12 muted qa-nowrap">{count} catatan</span>}
                           </div>
+                          <p className="t-14 qa-desc">{t.description}</p>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </Card>
-            );
-          })}
-        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </section>
 
-        <div className="lg:col-span-6 lg:sticky lg:top-24">
-          <Card className="p-5 space-y-4">
-            {activeTopic ? (
+          <section className="qa-detail" ref={detailRef}>
+            {!active ? <p className="t-14 muted">Belum ada materi.</p> : (
               <>
-                <div className="flex items-start justify-between gap-3 border-b border-outline-variant pb-4">
+                <div className="qa-row qa-head">
                   <div>
-                    <Badge variant="primary">{activeTopic.moduleName}</Badge>
-                    <h3 className="mt-2 font-headline text-xl font-semibold text-on-surface">
-                      {activeTopic.title}
-                    </h3>
-                    <p className="mt-1 text-xs text-on-surface-variant">
-                      {activeTopic.description}
-                    </p>
+                    <span className="t-14 muted">Modul {active.moduleOrder}: {active.moduleName}</span>
+                    <h2 className="t-28">{active.title}</h2>
+                    <p className="t-17">{active.description}</p>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowLogForm((v) => !v)}
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-primary text-on-primary hover:opacity-90 px-3 py-2 text-xs font-bold"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Tambah Catatan
-                  </button>
+                  {!showForm && logs.length > 0 && <button type="button" className="btn btn-lime" onClick={openForm}>Tambah catatan</button>}
                 </div>
 
-                {showLogForm && (
-                  <form
-                    onSubmit={handleAddLog}
-                    className="space-y-3 rounded-xl border border-outline-variant bg-surface-container-low p-4"
-                  >
-                    <div className="flex items-center gap-2">
-                      {[
-                        { id: 'practice', label: 'Catatan Praktik / Test Case', icon: FileText },
-                        { id: 'error_solution', label: 'Log Error & Solusi', icon: Bug },
-                      ].map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setLogType(opt.id)}
-                          className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${
-                            logType === opt.id
-                              ? 'border-primary bg-primary-container text-on-primary-container'
-                              : 'border-outline-variant bg-surface-container text-on-surface-variant'
-                          }`}
-                        >
-                          <opt.icon className="h-3.5 w-3.5" />
-                          {opt.label}
-                        </button>
+                {showForm && (
+                  <form className="qa-form" onSubmit={save}>
+                    <div className="qa-seg" role="radiogroup" aria-label="Jenis catatan">
+                      {TYPES.map((o) => (
+                        <button key={o.id} type="button" role="radio" aria-checked={form.type === o.id}
+                          onClick={() => setForm((f) => ({ ...f, type: o.id }))}>{o.label}</button>
                       ))}
                     </div>
-
-                    <input
-                      type="text"
-                      required
-                      value={logTitle}
-                      onChange={(e) => setLogTitle(e.target.value)}
-                      placeholder={
-                        logType === 'error_solution'
-                          ? 'Misal: ElementClickInterceptedException pada tombol Submit'
-                          : 'Misal: Skenario Login Positif & Negatif WebUI'
-                      }
-                      className="w-full rounded-lg border border-outline-variant bg-surface-container px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-                    />
-
-                    <textarea
-                      rows={3}
-                      value={logContent}
-                      onChange={(e) => setLogContent(e.target.value)}
-                      placeholder="Tuliskan hasil test case, langkah reproduksi, atau akar masalah & solusinya..."
-                      className="w-full rounded-lg border border-outline-variant bg-surface-container px-3 py-2 text-xs text-on-surface focus:border-primary focus:outline-none"
-                    />
-
-                    <textarea
-                      rows={3}
-                      value={logSnippet}
-                      onChange={(e) => setLogSnippet(e.target.value)}
-                      placeholder="Snippet Groovy / XPath / Katalon Keyword (opsional)"
-                      className="w-full rounded-lg border border-outline-variant bg-surface-container px-3 py-2 font-mono text-xs text-primary focus:border-primary focus:outline-none"
-                    />
-
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowLogForm(false)}
-                        className="rounded-lg px-3 py-1.5 text-xs font-bold text-on-surface-variant hover:bg-surface-container"
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="submit"
-                        className="rounded-lg bg-primary text-on-primary hover:opacity-90 px-3.5 py-1.5 text-xs font-bold"
-                      >
-                        Simpan Log
-                      </button>
+                    {field('title', 'Judul', 'input', { required: true, autoFocus: true, placeholder: TYPES.find((o) => o.id === form.type).hint })}
+                    {field('content', 'Isi catatan', 'textarea', { rows: 3, placeholder: 'Tulis hasil test case, langkah reproduksi, atau akar masalah dan solusinya' })}
+                    {field('snippet', 'Snippet Groovy, XPath, atau keyword Katalon (opsional)', 'textarea', { rows: 4, className: 'qa-mono' })}
+                    <div className="qa-inline">
+                      <button type="submit" className="btn btn-lime">Simpan catatan</button>
+                      <button type="button" className="text-link" onClick={() => setShowForm(false)}>Batal</button>
                     </div>
                   </form>
                 )}
 
-                <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
-                  {topicLogs.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-outline-variant py-10 text-center text-xs text-on-surface-variant">
-                      Belum ada catatan praktik atau error log untuk topik ini.
-                      <br />
-                      Klik <strong>+ Tambah Catatan</strong> setelah latihan di Katalon Studio.
-                    </div>
-                  ) : (
-                    topicLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className="rounded-xl border border-outline-variant bg-surface-container-low/60 p-4 space-y-2"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <Badge variant={log.type === 'error_solution' ? 'error' : 'success'}>
-                              {log.type === 'error_solution' ? 'Error & Solusi' : 'Praktik'}
-                            </Badge>
-                            <span className="text-[11px] text-on-surface-variant">
-                              {formatRelativeDays(log.createdAt)}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => db.qaLogs.delete(log.id)}
-                            className="text-on-surface-variant hover:text-error p-1"
-                            title="Hapus Log"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                {logs.length === 0 ? !showForm && (
+                  <div className="qa-empty">
+                    <h3 className="t-28">Belum ada catatan</h3>
+                    <p className="t-17">Tambahkan catatan setelah latihan di Katalon Studio: hasil test case, atau error yang sudah Anda pecahkan.</p>
+                    <button type="button" className="btn btn-lime" onClick={openForm}>Tambah catatan</button>
+                  </div>
+                ) : (
+                  <div>
+                    <h3 className="t-17 qa-bold qa-count">Catatan topik ini ({logs.length})</h3>
+                    {logs.map((log) => (
+                      <article key={log.id} className="qa-note">
+                        <div className="qa-row">
+                          <span className="qa-inline">
+                            <strong className="t-14">{(TYPES.find((o) => o.id === log.type) || TYPES[0]).short}</strong>
+                            <span className="t-12 muted">{formatRelativeDays(log.createdAt)}</span>
+                          </span>
+                          <button type="button" className="text-link muted qa-small" onClick={() => db.qaLogs.delete(log.id)}>Hapus</button>
                         </div>
-
-                        <h4 className="text-sm font-bold text-on-surface">{log.title}</h4>
-                        {log.content && (
-                          <p className="text-xs text-on-surface-variant whitespace-pre-line leading-relaxed">
-                            {log.content}
-                          </p>
-                        )}
-
+                        <h4 className="t-17 qa-bold">{log.title}</h4>
+                        {log.content && <p className="t-14 qa-pre">{log.content}</p>}
                         {log.codeSnippet && (
-                          <div className="rounded-lg border border-outline-variant bg-surface-container p-3">
-                            <div className="mb-1.5 flex items-center justify-between text-[10px] text-on-surface-variant">
-                              <span className="inline-flex items-center gap-1 font-mono">
-                                <Code2 className="h-3 w-3 text-primary" />
-                                Groovy / Locator Snippet
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleCopySnippet(log.id, log.codeSnippet)}
-                                className="inline-flex items-center gap-1 hover:text-on-surface"
-                              >
-                                {copiedId === log.id ? (
-                                  <>
-                                    <Check className="h-3 w-3 text-success" />
-                                    Tersalin
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="h-3 w-3" />
-                                    Salin
-                                  </>
-                                )}
+                          <div className="qa-code">
+                            <div className="qa-row">
+                              <span className="t-12 muted">Groovy / locator</span>
+                              <button type="button" className="text-link qa-small" onClick={() => copy(log)}>
+                                {copiedId === log.id ? 'Tersalin' : 'Salin'}
                               </button>
                             </div>
-                            <pre className="overflow-x-auto font-mono text-xs text-primary">
-                              {log.codeSnippet}
-                            </pre>
+                            <pre className="qa-mono qa-pre">{log.codeSnippet}</pre>
                           </div>
                         )}
-                      </div>
-                    ))
-                  )}
-                </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
               </>
-            ) : (
-              <p className="text-xs text-on-surface-variant">Pilih salah satu topik di sebelah kiri.</p>
             )}
-          </Card>
+          </section>
         </div>
       </div>
-    </div>
+    </>
   );
 }

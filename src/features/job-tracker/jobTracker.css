@@ -1,0 +1,75 @@
+.job-main { display: flex; flex-direction: column; gap: 56px; padding-top: 40px; }
+.job-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.job-baseline { align-items: baseline; }
+
+.job-tabs { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; border-bottom: 2px solid var(--ink); }
+.job-tabs > div { display: flex; flex-wrap: wrap; gap: 24px; }
+.job-tabs [role="tab"] { font-size: 17px; color: var(--grey); padding: 10px 0; margin-bottom: -2px; border-bottom: 3px solid transparent; }
+.job-tabs [aria-selected="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+.job-tabs input, .job-tabs select { background: transparent; color: var(--ink); font-size: 14px; border-bottom: 2px solid var(--ink); padding: 4px 0; margin-bottom: 8px; }
+.job-tabs input { width: 220px; }
+.job-tabs option, .job-move option { background: var(--ground); color: var(--ink); }
+
+.job-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; align-items: start; }
+@media (max-width: 1100px) { .job-board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .job-board { grid-template-columns: 1fr; } }
+.job-col { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 240px; }
+.job-col.target { outline: 2px dashed var(--ink); outline-offset: 8px; }
+.job-drop { position: absolute; top: -26px; left: -8px; font-size: 11px; font-weight: 700; background: var(--ground); padding: 0 4px; }
+.job-track { display: flex; gap: 8px; align-items: center; min-height: 18px; }
+.job-track i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--grey); }
+.job-track i.on { background: var(--ink); border-color: var(--ink); }
+.job-track b, .job-rejected b { width: 16px; height: 16px; border: 1.5px solid var(--ink); background: var(--hatch); }
+
+.job-entry { display: flex; flex-direction: column; gap: 4px; padding: 14px 0; border-top: 1px solid var(--hairline); }
+.job-entry:last-child { border-bottom: 1px solid var(--hairline); }
+.job-entry.dragging { opacity: .4; }
+.job-company { font-size: 14px; font-weight: 700; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.job-grip { color: var(--grey); cursor: grab; touch-action: none; }
+.job-note { cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.job-deadline { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+.job-deadline span { width: 10px; height: 10px; background: var(--lime); border: 1.5px solid var(--ink); }
+.job-links { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.job-wrap { flex-wrap: wrap; gap: 8px 10px; }
+.job-small { font-size: 12px; }
+.job-move { appearance: none; field-sizing: content; background: transparent; color: var(--ink); font-size: 12px; font-weight: 600; border-bottom: 1.5px solid var(--ink); cursor: pointer; }
+.job-overlay { background: var(--ground); border: 2px solid var(--ink); padding: 12px; }
+
+.job-table { overflow-x: auto; }
+.job-table table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+.job-table th { font-size: 12px; font-weight: 500; color: var(--grey); text-align: left; }
+.job-table th, .job-table td { padding: 14px 12px 14px 0; border-bottom: 1px solid var(--hairline); }
+.job-table tbody tr { cursor: pointer; }
+.job-cell-note { max-width: 260px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.job-ribbon { display: grid; gap: 3px; }
+.job-ribbon > span { height: 28px; border-radius: 2px; }
+.job-legend { flex-wrap: wrap; white-space: pre; margin: 8px 0; }
+.job-legend .job-ribbon { display: flex; align-items: center; gap: 6px; }
+.job-legend .job-ribbon > span { width: 10px; height: 10px; }
+.job-ribbon .l0 { border: 1px solid var(--grey); }
+.job-ribbon .l1 { background: var(--step-1); }
+.job-ribbon .l2 { background: var(--step-2); }
+.job-ribbon .l3 { background: var(--step-3); }
+.job-ribbon .l4 { background: var(--step-4); }
+.job-ribbon .mark { background: var(--lime); border: 2px solid var(--ink); }
+.job-funnel { display: flex; flex-direction: column; gap: 14px; max-width: 640px; }
+.job-funnel div div { height: 12px; margin-top: 6px; border-left: 1.5px solid var(--ink); }
+.job-funnel span { display: block; height: 100%; background: var(--ink); }
+
+.job-scrim { position: fixed; inset: 0; z-index: 50; background: rgba(15, 26, 18, .4); }
+.job-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(440px, 100%); display: flex; flex-direction: column; background: var(--ground); border-left: 2px solid var(--ink); }
+.job-drawer-head { padding: 24px 28px 20px; border-bottom: 1px solid var(--hairline); }
+.job-drawer-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 24px 28px; }
+.job-drawer-foot { align-items: center; padding: 16px 28px; border-top: 1px solid var(--hairline); }
+.job-drawer-foot .job-links { margin: 0; }
+.job-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.job-field { display: flex; flex-direction: column; gap: 6px; }
+.job-field > span { font-size: 14px; font-weight: 700; }
+.job-field input, .job-field textarea { width: 100%; min-width: 0; background: transparent; color: var(--ink); font-size: 14px; border-bottom: 2px solid var(--ink); padding: 6px 2px; }
+.job-field input:focus, .job-field textarea:focus { outline: 3px solid var(--ink); outline-offset: 2px; }
+.job-segments { display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--ink); }
+.job-segments button { font-size: 13px; font-weight: 600; padding: 10px 4px; }
+.job-segments button + button { border-left: 2px solid var(--ink); }
+.job-rejected button { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 8px 14px; border: 1.5px solid var(--ink); }
+.job-field [aria-checked="true"] { background: var(--ink); color: var(--ground); }

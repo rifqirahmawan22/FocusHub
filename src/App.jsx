@@ -202,7 +202,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'qa' && <QaRoadmapView qaTopics={qaTopics} qaLogs={qaLogs} />}
+        {activeTab === 'qa' && <QaRoadmapView qaTopics={qaTopics} qaLogs={qaLogs} onTriggerFocus={() => setFocusOpen(true)} />}
 
         {activeTab === 'jobs' && (
           <JobTrackerView

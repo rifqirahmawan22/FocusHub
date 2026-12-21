@@ -1,791 +1,372 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.js?url';
-import {
-  Upload,
-  BookOpen,
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  ZoomIn,
-  ZoomOut,
-  StickyNote,
-  Trash2,
-  Plus,
-  BookmarkCheck,
-  Sun,
-  Moon,
-  FileCode2,
-  Eye,
-  ScanSearch,
-} from 'lucide-react';
-import { Card, Badge, ProgressBar } from '../../components/ui/Primitives';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { db, addPdfBook, deletePdfBook, getPdfFileData } from '../../db/database';
-import { formatBytes, formatRelativeDays } from '../../utils/dateUtils';
+import { formatBytes, formatRelativeDays, getDaysRemaining } from '../../utils/dateUtils';
 import PdfQuestionImportModal from './PdfQuestionImportModal';
+import './library.css';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
-function renderInlineMarkdown(text) {
-  const parts = [];
-  let remaining = text;
-  let key = 0;
-
-  const tokenRegex = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/;
-  while (remaining.length > 0) {
-    const match = remaining.match(tokenRegex);
-    if (!match) {
-      parts.push(remaining);
-      break;
-    }
-    if (match.index > 0) {
-      parts.push(remaining.slice(0, match.index));
-    }
-    const token = match[0];
-    if (token.startsWith('`')) {
-      parts.push(
-        <code
-          key={key++}
-          className="rounded bg-surface-container-low px-1.5 py-0.5 font-mono text-xs text-primary border border-outline-variant"
-        >
-          {token.slice(1, -1)}
-        </code>
-      );
-    } else if (token.startsWith('**')) {
-      parts.push(<strong key={key++}>{token.slice(2, -2)}</strong>);
-    } else if (token.startsWith('*')) {
-      parts.push(<em key={key++}>{token.slice(1, -1)}</em>);
-    } else if (token.startsWith('[')) {
-      const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-      if (linkMatch) {
-        parts.push(
-          <a
-            key={key++}
-            href={linkMatch[2]}
-            target="_blank"
-            rel="noreferrer"
-            className="text-primary underline hover:opacity-80"
-          >
-            {linkMatch[1]}
-          </a>
-        );
-      } else {
-        parts.push(token);
-      }
-    }
-    remaining = remaining.slice(match.index + token.length);
-  }
-  return parts;
+function inline(text) {
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/).map((t, i) => {
+    if (i % 2 === 0) return t;
+    if (t[0] === '`') return <code key={i}>{t.slice(1, -1)}</code>;
+    if (t.startsWith('**')) return <strong key={i}>{t.slice(2, -2)}</strong>;
+    if (t[0] === '*') return <em key={i}>{t.slice(1, -1)}</em>;
+    const m = t.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    return <a key={i} href={m[2]} target="_blank" rel="noreferrer">{m[1]}</a>;
+  });
 }
 
-function MarkdownContent({ content = '' }) {
+function Markdown({ content }) {
   const lines = content.split(/\r?\n/);
-  const elements = [];
+  const out = [];
   let i = 0;
-
   while (i < lines.length) {
     const line = lines[i];
-
-    // Fenced code block
+    const key = i;
     if (line.trim().startsWith('```')) {
-      const lang = line.trim().slice(3).trim();
-      const codeLines = [];
+      const code = [];
       i++;
-      while (i < lines.length && !lines[i].trim().startsWith('```')) {
-        codeLines.push(lines[i]);
-        i++;
-      }
-      elements.push(
-        <pre
-          key={`code-${i}`}
-          className="my-3 overflow-x-auto rounded-lg border border-outline-variant bg-surface-container-low p-3.5 font-mono text-xs text-on-surface"
-        >
-          {lang && (
-            <div className="mb-1.5 text-[10px] uppercase tracking-wider text-on-surface-variant">
-              {lang}
-            </div>
-          )}
-          <code>{codeLines.join('\n')}</code>
-        </pre>
-      );
+      while (i < lines.length && !lines[i].trim().startsWith('```')) code.push(lines[i++]);
       i++;
+      out.push(<pre key={key}><code>{code.join('\n')}</code></pre>);
       continue;
     }
-
-    if (/^###\s+/.test(line)) {
-      elements.push(
-        <h3 key={i} className="mt-5 mb-2 font-headline text-lg font-semibold text-on-surface">
-          {renderInlineMarkdown(line.replace(/^###\s+/, ''))}
-        </h3>
-      );
-    } else if (/^##\s+/.test(line)) {
-      elements.push(
-        <h2
-          key={i}
-          className="mt-6 mb-2.5 border-b border-outline-variant pb-1.5 font-headline text-xl font-semibold text-on-surface"
-        >
-          {renderInlineMarkdown(line.replace(/^##\s+/, ''))}
-        </h2>
-      );
-    } else if (/^#\s+/.test(line)) {
-      elements.push(
-        <h1 key={i} className="mt-2 mb-3 font-headline text-2xl font-semibold text-primary">
-          {renderInlineMarkdown(line.replace(/^#\s+/, ''))}
-        </h1>
-      );
-    } else if (/^---+$/.test(line.trim())) {
-      elements.push(<hr key={i} className="my-4 border-outline-variant" />);
-    } else if (/^>\s+/.test(line)) {
-      elements.push(
-        <blockquote
-          key={i}
-          className="my-2 border-l-4 border-primary bg-primary-container/30 px-3.5 py-2 text-sm italic text-on-surface"
-        >
-          {renderInlineMarkdown(line.replace(/^>\s+/, ''))}
-        </blockquote>
-      );
-    } else if (/^[-*]\s+/.test(line.trim())) {
-      const listItems = [];
-      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
-        listItems.push(lines[i].trim().replace(/^[-*]\s+/, ''));
-        i++;
-      }
-      elements.push(
-        <ul key={`ul-${i}`} className="my-2 list-disc pl-5 space-y-1 text-sm text-on-surface">
-          {listItems.map((item, idx) => (
-            <li key={idx}>{renderInlineMarkdown(item)}</li>
-          ))}
-        </ul>
-      );
+    const list = [/^[-*]\s+/, /^\d+\.\s+/].find((re) => re.test(line.trim()));
+    if (list && !/^---+$/.test(line.trim())) {
+      const items = [];
+      while (i < lines.length && list.test(lines[i].trim())) items.push(lines[i++].trim().replace(list, ''));
+      const Tag = list.source.includes('d+') ? 'ol' : 'ul';
+      out.push(<Tag key={key}>{items.map((t, n) => <li key={n}>{inline(t)}</li>)}</Tag>);
       continue;
-    } else if (/^\d+\.\s+/.test(line.trim())) {
-      const listItems = [];
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-        listItems.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
-        i++;
-      }
-      elements.push(
-        <ol key={`ol-${i}`} className="my-2 list-decimal pl-5 space-y-1 text-sm text-on-surface">
-          {listItems.map((item, idx) => (
-            <li key={idx}>{renderInlineMarkdown(item)}</li>
-          ))}
-        </ol>
-      );
-      continue;
-    } else if (line.trim() === '') {
-      elements.push(<div key={i} className="h-2" />);
-    } else {
-      elements.push(
-        <p key={i} className="text-sm leading-relaxed text-on-surface">
-          {renderInlineMarkdown(line)}
-        </p>
-      );
     }
+    const head = line.match(/^(#{1,3})\s+(.*)/);
+    if (head) {
+      const H = `h${head[1].length}`;
+      out.push(<H key={key}>{inline(head[2])}</H>);
+    } else if (/^---+$/.test(line.trim())) out.push(<hr key={key} />);
+    else if (/^>\s+/.test(line)) out.push(<blockquote key={key}>{inline(line.replace(/^>\s+/, ''))}</blockquote>);
+    else if (line.trim()) out.push(<p key={key}>{inline(line)}</p>);
     i++;
   }
-
-  return <div className="space-y-1">{elements}</div>;
+  return <article className="lib-md">{out}</article>;
 }
 
 export default function PdfLibraryView({
   pdfBooks = [], pdfNotes = [], requestedBookId, onClearRequestedBook,
-  readTargetPages = 0, apiKey, onOpenSettings, onOpenQuestionBank,
+  readTargetPages = 0, apiKey, onOpenSettings, onOpenQuestionBank, onTriggerFocus,
 }) {
-  const [activeBookId, setActiveBookId] = useState(null);
+  const [bookId, setBookId] = useState(null);
   const [pdfDoc, setPdfDoc] = useState(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [scale, setScale] = useState(1.25);
   const [showNotes, setShowNotes] = useState(true);
-  const [readerDarkBg, setReaderDarkBg] = useState(false);
-  const [showRawMarkdown, setShowRawMarkdown] = useState(false);
+  const [dark, setDark] = useState(false);
+  const [raw, setRaw] = useState(false);
   const [pageInput, setPageInput] = useState('1');
   const [noteText, setNoteText] = useState('');
-  const [isDraggingFile, setIsDraggingFile] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [renderError, setRenderError] = useState(null);
-  const [initialPageOnOpen, setInitialPageOnOpen] = useState(1);
-
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState(null);
+  const [startPage, setStartPage] = useState(1);
+  const [autoScan, setAutoScan] = useState(true);
+  const [importId, setImportId] = useState(null);
   const canvasRef = useRef(null);
-  const renderTaskRef = useRef(null);
+  const taskRef = useRef(null);
+  const fileRef = useRef(null);
+  const targets = useLiveQuery(() => db.settings.get('targets'), [])?.value;
 
-  const activeBook = pdfBooks.find((b) => b.id === activeBookId) || null;
+  const book = pdfBooks.find((b) => b.id === bookId) || null;
+  const importBook = pdfBooks.find((b) => b.id === importId) || null;
 
   useEffect(() => {
     if (!requestedBookId) return;
-    const found = pdfBooks.find((b) => b.id === requestedBookId);
-    if (found) setActiveBookId(found.id);
+    if (pdfBooks.some((b) => b.id === requestedBookId)) setBookId(requestedBookId);
     onClearRequestedBook?.();
   }, [requestedBookId, pdfBooks, onClearRequestedBook]);
 
   useEffect(() => {
     let cancelled = false;
     setPdfDoc(null);
-    setRenderError(null);
-
-    if (!activeBook || activeBook.fileType === 'markdown') return undefined;
-
- (async () => {
-    try {
-      const data = await getPdfFileData(activeBook.id);
-      if (!data) throw new Error('berkas PDF tidak ditemukan di penyimpanan');
-      const buffer = data instanceof ArrayBuffer ? data.slice(0) : await data.arrayBuffer();
-      const loadingTask = pdfjsLib.getDocument({ data: buffer });
-      const doc = await loadingTask.promise;
-      if (cancelled) return;
-
-      setPdfDoc(doc);
-      setTotalPages(doc.numPages);
-      const startPage = Math.min(Math.max(1, activeBook.currentPage || 1), doc.numPages);
-      setCurrentPage(startPage);
-      setInitialPageOnOpen(startPage);
-      setPageInput(String(startPage));
-
-      if (!activeBook.totalPages || activeBook.totalPages !== doc.numPages) {
-        await db.pdfBooks.update(activeBook.id, { totalPages: doc.numPages });
-      }
-    } catch (err) {
-      if (!cancelled) {
-        setRenderError('Gagal memuat file PDF: ' + (err.message || 'Unknown error'));
-      }
-    }
-  })();
-
-  return () => {
-    cancelled = true;
-  };
-}, [activeBookId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (!pdfDoc || !canvasRef.current) return;
-    let cancelled = false;
-
+    setError(null);
+    setPage(1);
+    setPageInput('1');
+    setStartPage(1);
+    setTotal(1);
+    if (!book || book.fileType === 'markdown') return undefined;
     (async () => {
       try {
-        const page = await pdfDoc.getPage(currentPage);
+        const data = await getPdfFileData(book.id);
+        if (!data) throw new Error('berkas PDF tidak ditemukan di penyimpanan');
+        const buffer = data instanceof ArrayBuffer ? data.slice(0) : await data.arrayBuffer();
+        const doc = await pdfjsLib.getDocument({ data: buffer }).promise;
         if (cancelled) return;
-
-        const viewport = page.getViewport({ scale });
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-
-        const context = canvas.getContext('2d');
-        const outputScale = window.devicePixelRatio || 1;
-        canvas.width = Math.floor(viewport.width * outputScale);
-        canvas.height = Math.floor(viewport.height * outputScale);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
-
-        const transform =
-          outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
-
-        if (renderTaskRef.current) {
-          renderTaskRef.current.cancel();
-        }
-        const task = page.render({ canvasContext: context, transform, viewport });
-        renderTaskRef.current = task;
-        await task.promise;
-
-        if (!cancelled && activeBookId) {
-          await db.pdfBooks.update(activeBookId, {
-            currentPage,
-            lastReadAt: new Date().toISOString(),
-          });
-        }
+        const start = Math.min(Math.max(1, book.currentPage || 1), doc.numPages);
+        setPdfDoc(doc);
+        setTotal(doc.numPages);
+        setPage(start);
+        setStartPage(start);
+        setPageInput(String(start));
+        if (book.totalPages !== doc.numPages) await db.pdfBooks.update(book.id, { totalPages: doc.numPages });
       } catch (err) {
-        if (err?.name !== 'RenderingCancelledException' && !cancelled) {
-          setRenderError('Gagal merender halaman PDF.');
-        }
+        if (!cancelled) setError('Gagal memuat file PDF: ' + (err.message || 'Unknown error'));
       }
     })();
+    return () => { cancelled = true; };
+  }, [book?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    return () => {
-      cancelled = true;
-    };
-  }, [pdfDoc, currentPage, scale, activeBookId]);
+  useEffect(() => {
+    if (!pdfDoc) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const pdfPage = await pdfDoc.getPage(page);
+        const canvas = canvasRef.current;
+        if (cancelled || !canvas) return;
+        const viewport = pdfPage.getViewport({ scale });
+        const ratio = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(viewport.width * ratio);
+        canvas.height = Math.floor(viewport.height * ratio);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        taskRef.current = pdfPage.render({
+          canvasContext: canvas.getContext('2d'),
+          transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null,
+          viewport,
+        });
+        await taskRef.current.promise;
+        if (!cancelled && bookId) {
+          await db.pdfBooks.update(bookId, { currentPage: page, lastReadAt: new Date().toISOString() });
+        }
+      } catch (err) {
+        if (err?.name !== 'RenderingCancelledException' && !cancelled) setError('Gagal merender halaman PDF.');
+      }
+    })();
+    return () => { cancelled = true; taskRef.current?.cancel(); };
+  }, [pdfDoc, page, scale, bookId]);
 
-  const goToPage = useCallback(
-    (target) => {
-      const num = Math.min(Math.max(1, target), totalPages || 1);
-      setCurrentPage(num);
-      setPageInput(String(num));
-    },
-    [totalPages]
-  );
+  const goTo = useCallback((target) => {
+    const n = Math.min(Math.max(1, target), total || 1);
+    setPage(n);
+    setPageInput(String(n));
+  }, [total]);
 
-  const handleFileUpload = async (files) => {
+  const upload = async (files) => {
     const file = files?.[0];
     if (!file) return;
-    const isMarkdown =
-      /\.(md|markdown|txt)$/i.test(file.name) ||
-      file.type === 'text/markdown' ||
-      file.type === 'text/plain';
-    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-
-    if (!isMarkdown && !isPdf) {
-      alert('Format file harus berupa .pdf atau .md (Markdown).');
+    const isMd = /\.(md|markdown|txt)$/i.test(file.name) || file.type === 'text/markdown' || file.type === 'text/plain';
+    if (!isMd && file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
+      window.alert('Format file harus berupa .pdf atau .md (Markdown).');
       return;
     }
-
-    setIsUploading(true);
+    setUploading(true);
     try {
-      if (isMarkdown) {
-        const text = await file.text();
-        const newId = await db.pdfBooks.add({
-          title: file.name.replace(/\.(md|markdown|txt)$/i, ''),
-          fileName: file.name,
-          fileType: 'markdown',
-          fileSize: file.size,
-          totalPages: 1,
-          currentPage: 1,
-          markdownText: text,
-          createdAt: new Date().toISOString(),
-          lastReadAt: new Date().toISOString(),
-        });
-        setShowRawMarkdown(false);
-        setActiveBookId(newId);
-        if (autoScan) setImportBookId(newId); 
+      const now = new Date().toISOString();
+      const meta = {
+        title: file.name.replace(/\.(pdf|md|markdown|txt)$/i, ''), fileName: file.name,
+        fileSize: file.size, currentPage: 1, createdAt: now, lastReadAt: now,
+      };
+      let id;
+      if (isMd) {
+        id = await db.pdfBooks.add({ ...meta, fileType: 'markdown', totalPages: 1, markdownText: await file.text() });
+        setRaw(false);
       } else {
-        const arrayBuffer = await file.arrayBuffer();
-        const doc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
-        const newId = await addPdfBook(
-          {
-            title: file.name.replace(/\.pdf$/i, ''),
-            fileName: file.name,
-            fileType: 'pdf',
-            fileSize: file.size,
-            totalPages: doc.numPages,
-            currentPage: 1,
-            createdAt: new Date().toISOString(),
-            lastReadAt: new Date().toISOString(),
-          },
-          arrayBuffer
-        );
-        setActiveBookId(newId);
-        if (autoScan) setImportBookId(newId);
+        const buffer = await file.arrayBuffer();
+        const doc = await pdfjsLib.getDocument({ data: buffer.slice(0) }).promise;
+        id = await addPdfBook({ ...meta, fileType: 'pdf', totalPages: doc.numPages }, buffer);
       }
+      setBookId(id);
+      if (autoScan) setImportId(id);
     } catch (err) {
-      alert('Gagal membaca file: ' + err.message);
+      window.alert('Gagal membaca file: ' + err.message);
     } finally {
-      setIsUploading(false);
+      setUploading(false);
     }
   };
 
-  const handleDeleteBook = async (id, e) => {
-    e.stopPropagation();
-    await deletePdfBook(id);
-    if (activeBookId === id) {
-      setActiveBookId(null);
-      setPdfDoc(null);
-    }
-  };
-
-  const handleAddNote = async (e) => {
+  const addNote = async (e) => {
     e.preventDefault();
-    if (!noteText.trim() || !activeBookId) return;
-    await db.pdfNotes.add({
-      bookId: activeBookId,
-      page: currentPage,
-      text: noteText.trim(),
-      createdAt: new Date().toISOString(),
-    });
+    if (!noteText.trim() || !bookId) return;
+    await db.pdfNotes.add({ bookId, page, text: noteText.trim(), createdAt: new Date().toISOString() });
     setNoteText('');
   };
 
-  const bookNotes = pdfNotes
-    .filter((n) => n.bookId === activeBookId)
-    .sort((a, b) => a.page - b.page || new Date(b.createdAt) - new Date(a.createdAt));
-  
-  const [autoScan, setAutoScan] = useState(true);
-
-  const [importBookId, setImportBookId] = useState(null);
-  const importBook = pdfBooks.find((b) => b.id === importBookId) || null;
-
-  const importModal = importBook && (
-    <PdfQuestionImportModal
-      open
-      book={importBook}
-      apiKey={apiKey}
-      onClose={() => setImportBookId(null)}
-      onOpenSettings={onOpenSettings}
-      onOpenQuestionBank={onOpenQuestionBank}
-    />
+  const modal = importBook && (
+    <PdfQuestionImportModal open book={importBook} apiKey={apiKey} onClose={() => setImportId(null)}
+      onOpenSettings={onOpenSettings} onOpenQuestionBank={onOpenQuestionBank} />
   );
 
-  if (activeBook) {
-    const isMarkdownBook = activeBook.fileType === 'markdown';
-    const pagesAdvanced = Math.max(0, currentPage - initialPageOnOpen);
-
+  if (book) {
+    const isMd = book.fileType === 'markdown';
+    const notes = pdfNotes.filter((n) => n.bookId === bookId)
+      .sort((a, b) => a.page - b.page || new Date(b.createdAt) - new Date(a.createdAt));
+    const read = Math.min(Math.max(0, page - startPage), readTargetPages);
     return (
-      <div className="flex flex-col h-[calc(100vh-8.5rem)] space-y-3">
-        <Card className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setActiveBookId(null)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs font-bold text-on-surface hover:bg-surface"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Library
-            </button>
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold text-on-surface truncate">{activeBook.title}</h2>
-              <div className="flex items-center gap-2 text-[11px] text-primary font-medium">
-                <BookmarkCheck className="h-3 w-3" />
-                <span>Auto-bookmark aktif (Hal. {currentPage})</span>
-                {readTargetPages > 0 && (
-                  <Badge variant="success">
-                    Target Fokus: {Math.min(pagesAdvanced, readTargetPages)}/{readTargetPages} hal
-                  </Badge>
-                )}
-              </div>
-            </div>
+      <div>
+        <div className="lib-row lib-head">
+          <div>
+            <button type="button" className="t-14 muted" onClick={() => setBookId(null)}>‹ Kembali ke perpustakaan</button>
+            <h1 className="t-28">{book.title}</h1>
+            <span className="t-12 muted">{isMd ? 'Markdown, 1 halaman' : `Penanda otomatis aktif, halaman ${page} dari ${total}`}</span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {isMarkdownBook ? (
-              <button
-                type="button"
-                onClick={() => setShowRawMarkdown((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs font-bold text-on-surface hover:bg-surface"
-              >
-                {showRawMarkdown ? (
-                  <>
-                    <Eye className="h-3.5 w-3.5 text-primary" />
-                    Rendered View
-                  </>
-                ) : (
-                  <>
-                    <FileCode2 className="h-3.5 w-3.5 text-primary" />
-                    Raw Source
-                  </>
-                )}
-              </button>
-            ) : (
-              <>
-                <div className="flex items-center gap-1 rounded-lg border border-outline-variant bg-surface-container-low px-2 py-1">
-                  <button
-                    type="button"
-                    disabled={currentPage <= 1}
-                    onClick={() => goToPage(currentPage - 1)}
-                    className="rounded p-1 text-on-surface hover:bg-surface disabled:opacity-30"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      goToPage(Number(pageInput) || 1);
-                    }}
-                    className="flex items-center gap-1 text-xs font-mono"
-                  >
-                    <input
-                      type="text"
-                      value={pageInput}
-                      onChange={(e) => setPageInput(e.target.value)}
-                      className="w-10 rounded bg-surface-container border border-outline-variant px-1.5 py-0.5 text-center text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                    />
-                    <span className="text-on-surface-variant">/ {totalPages || '?'}</span>
-                  </form>
-                  <button
-                    type="button"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => goToPage(currentPage + 1)}
-                    className="rounded p-1 text-on-surface hover:bg-surface disabled:opacity-30"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1 rounded-lg border border-outline-variant bg-surface-container-low px-2 py-1">
-                  <button
-                    type="button"
-                    onClick={() => setScale((s) => Math.max(0.6, +(s - 0.15).toFixed(2)))}
-                    className="rounded p-1 text-on-surface hover:bg-surface"
-                    title="Perkecil"
-                  >
-                    <ZoomOut className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="w-12 text-center font-mono text-xs text-on-surface">
-                    {Math.round(scale * 100)}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setScale((s) => Math.min(2.5, +(s + 0.15).toFixed(2)))}
-                    className="rounded p-1 text-on-surface hover:bg-surface"
-                    title="Perbesar"
-                  >
-                    <ZoomIn className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setReaderDarkBg((v) => !v)}
-                  className="rounded-lg border border-outline-variant bg-surface-container-low p-2 text-on-surface hover:bg-surface"
-                  title="Ubah latar area baca"
-                >
-                  {readerDarkBg ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowNotes((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold ${
-                showNotes
-                  ? 'border-primary bg-primary-container text-on-primary-container'
-                  : 'border-outline-variant bg-surface-container-low text-on-surface'
-              }`}
-            >
-              <StickyNote className="h-3.5 w-3.5" />
-              Catatan ({bookNotes.length})
-            </button>
-          </div>
-        </Card>
-
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {isMarkdownBook ? (
-            <div
-              className={`${
-                showNotes ? 'lg:col-span-8' : 'lg:col-span-12'
-              } rounded-xl border border-outline-variant bg-surface-container overflow-auto p-6 lg:p-8`}
-            >
-              {showRawMarkdown ? (
-                <pre className="font-mono text-xs leading-relaxed text-on-surface whitespace-pre-wrap">
-                  {activeBook.markdownText || ''}
-                </pre>
-              ) : (
-                <div className="max-w-3xl mx-auto">
-                  <MarkdownContent content={activeBook.markdownText || ''} />
-                </div>
-              )}
+          {readTargetPages > 0 && (
+            <div className="lib-inline">
+              <span className="t-14">{read} dari {readTargetPages} halaman target fokus</span>
+              <span className="lib-segs">{Array.from({ length: readTargetPages }, (_, i) => <i key={i} className={i < read ? 'on' : ''} />)}</span>
             </div>
-          ) : (
-            <div
-              className={`${
-                showNotes ? 'lg:col-span-8' : 'lg:col-span-12'
-              } rounded-xl border border-outline-variant overflow-auto flex justify-center p-4 lg:p-6 ${
-                readerDarkBg ? 'bg-neutral-900' : 'bg-surface-container-low'
-              }`}
-            >
-              {renderError ? (
-                <div className="self-center text-xs text-error">{renderError}</div>
-              ) : (
-                <canvas ref={canvasRef} className="shadow-xl rounded h-fit" />
-              )}
-            </div>
-          )}
-
-          {showNotes && (
-            <Card className="lg:col-span-4 flex flex-col min-h-0 p-4">
-              <div className="flex items-center justify-between border-b border-outline-variant pb-3">
-                <div className="flex items-center gap-2">
-                  <StickyNote className="h-4 w-4 text-primary" />
-                  <h3 className="text-sm font-bold text-on-surface">Quick Notes</h3>
-                </div>
-                <span className="font-mono text-[11px] text-on-surface-variant">
-                  Pin di Hal. {currentPage}
-                </span>
-              </div>
-
-              <form onSubmit={handleAddNote} className="mt-3 space-y-2">
-                <textarea
-                  rows={3}
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                  placeholder={`Tulis rangkuman atau rumus penting dari halaman ${currentPage}...`}
-                  className="w-full rounded-lg border border-outline-variant bg-surface-container-low p-2.5 text-xs text-on-surface focus:border-primary focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary text-on-primary hover:opacity-90 py-2 text-xs font-bold"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Simpan Catatan (Hal. {currentPage})
-                </button>
-              </form>
-
-              <div className="mt-4 flex-1 overflow-y-auto space-y-2.5 pr-1">
-                {bookNotes.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-on-surface-variant">
-                    Belum ada catatan untuk buku ini.
-                  </div>
-                ) : (
-                  bookNotes.map((note) => (
-                    <div
-                      key={note.id}
-                      className="rounded-lg border border-outline-variant bg-surface-container-low/60 p-3 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <button
-                          type="button"
-                          onClick={() => goToPage(note.page)}
-                          className="rounded bg-primary-container px-2 py-0.5 font-mono text-[11px] font-bold text-on-primary-container hover:opacity-80"
-                        >
-                          Hal. {note.page}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => db.pdfNotes.delete(note.id)}
-                          className="text-on-surface-variant hover:text-error"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                      <p className="text-xs text-on-surface whitespace-pre-line leading-relaxed">
-                        {note.text}
-                      </p>
-                    </div>
-                  ))
-                )}
-              </div>
-            </Card>
           )}
         </div>
-         {importModal}
+        <div className="lib-row lib-controls">
+          {isMd ? (
+            <button type="button" className="text-link" onClick={() => setRaw((v) => !v)}>{raw ? 'Lihat tampilan' : 'Lihat sumber'}</button>
+          ) : (
+            <form className="lib-inline" onSubmit={(e) => { e.preventDefault(); goTo(Number(pageInput) || 1); }}>
+              <button type="button" className="text-link" disabled={page <= 1} onClick={() => goTo(page - 1)}>Sebelumnya</button>
+              <input className="lib-page" value={pageInput} onChange={(e) => setPageInput(e.target.value)} aria-label="Halaman saat ini" />
+              <span className="t-12 muted">/ {total}</span>
+              <button type="button" className="text-link" disabled={page >= total} onClick={() => goTo(page + 1)}>Selanjutnya</button>
+            </form>
+          )}
+          <div className="lib-inline">
+            {!isMd && (
+              <>
+                <button type="button" className="lib-step" aria-label="Perkecil" onClick={() => setScale((s) => Math.max(0.6, +(s - 0.15).toFixed(2)))}>−</button>
+                <span className="t-12 tabular">{Math.round(scale * 100)}%</span>
+                <button type="button" className="lib-step" aria-label="Perbesar" onClick={() => setScale((s) => Math.min(2.5, +(s + 0.15).toFixed(2)))}>+</button>
+                <button type="button" className="t-14 muted" onClick={() => setDark((v) => !v)}>Latar: {dark ? 'gelap' : 'terang'}</button>
+              </>
+            )}
+            <button type="button" className={`lib-tab ${showNotes ? 'on' : ''}`} aria-pressed={showNotes} onClick={() => setShowNotes((v) => !v)}>Catatan ({notes.length})</button>
+          </div>
+        </div>
+
+        <div className={`lib-reader ${showNotes ? '' : 'wide'}`}>
+          <div className={`lib-stage ${!isMd && dark ? 'dark' : ''}`}>
+            {isMd ? (raw ? <pre className="lib-raw">{book.markdownText || ''}</pre> : <Markdown content={book.markdownText || ''} />)
+              : error ? <p className="t-14">{error}</p> : <canvas ref={canvasRef} className="lib-sheet" />}
+          </div>
+          {showNotes && (
+            <aside className="lib-notes">
+              <div>
+                <h2 className="t-28">Catatan</h2>
+                <span className="t-12 muted">Disematkan di hal. {page}</span>
+              </div>
+              <form onSubmit={addNote}>
+                <textarea rows={3} value={noteText} onChange={(e) => setNoteText(e.target.value)}
+                  placeholder={`Tulis rangkuman atau rumus penting dari halaman ${page}`} aria-label="Tulis catatan" />
+                <button type="submit" className="btn btn-lime">Simpan catatan, hal. {page}</button>
+              </form>
+              <div>
+                {notes.length === 0 && <p className="t-14 muted">Belum ada catatan untuk buku ini.</p>}
+                {notes.map((n) => (
+                  <div key={n.id} className="lib-note">
+                    <div className="lib-row">
+                      <button type="button" className="text-link" onClick={() => goTo(n.page)}>Hal. {n.page}</button>
+                      <button type="button" className="text-link muted" onClick={() => db.pdfNotes.delete(n.id)}>Hapus</button>
+                    </div>
+                    <p className="t-14">{n.text}</p>
+                  </div>
+                ))}
+              </div>
+            </aside>
+          )}
+        </div>
+        {modal}
       </div>
     );
   }
 
+  const main = pdfBooks.filter((b) => b.fileType !== 'markdown' && b.totalPages > 0)
+    .sort((a, b) => new Date(b.lastReadAt || b.createdAt) - new Date(a.lastReadAt || a.createdAt))[0];
+  const days = getDaysRemaining(targets?.cpnsDate);
+  const left = main ? main.totalPages - (main.currentPage || 1) : 0;
+  const daily = left > 0 && days > 0 ? Math.ceil(left / days) : 0;
+  const pick = () => fileRef.current?.click();
+
   return (
-    <div className="space-y-6">
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDraggingFile(true);
-        }}
-        onDragLeave={() => setIsDraggingFile(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setIsDraggingFile(false);
-          handleFileUpload(e.dataTransfer.files);
-        }}
-        className={`rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
-          isDraggingFile
-            ? 'border-primary bg-primary-container/30'
-            : 'border-outline bg-surface-container-low hover:border-primary'
-        }`}
-      >
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-warning-container text-on-warning-container">
-          <Upload className="h-6 w-6" />
-        </div>
-        <h2 className="mt-3 font-headline text-xl font-semibold text-on-surface">
-          Unggah Modul CPNS atau E-Book QA (.pdf / .md)
-        </h2>
-        <p className="mt-1 text-xs text-on-surface-variant">
-          Mendukung file <strong>PDF</strong> maupun <strong>Markdown (.md)</strong>. Disimpan
-          langsung di IndexedDB browser Anda (100% privat &amp; offline).
-        </p>
-
-        <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary text-on-primary hover:opacity-90 px-5 py-2.5 text-xs font-bold">
-          <Plus className="h-4 w-4" />
-          <span>{isUploading ? 'Memproses File...' : 'Pilih File PDF / Markdown'}</span>
-          <input
-            type="file"
-            accept=".pdf,.md,.markdown,.txt,application/pdf,text/markdown,text/plain"
-            onChange={(e) => {
-              handleFileUpload(e.target.files);
-              e.target.value = '';
-            }}
-            className="hidden"
-          />
-        </label>
-        <label className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-on-surface cursor-pointer">
-          <input type="checkbox" checked={autoScan} onChange={(e) => setAutoScan(e.target.checked)} className="h-4 w-4 accent-primary" />
-        Ini e-book soal CPNS — scan & masukkan ke Bank Soal otomatis
-        </label>
-      </div>
-
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-headline text-lg font-semibold text-on-surface">
-            Koleksi PDF Tersimpan ({pdfBooks.length})
-          </h3>
-        </div>
-
-        {pdfBooks.length === 0 ? (
-          <Card className="p-10 text-center text-xs text-on-surface-variant">
-            Belum ada e-book di Library. Tarik file PDF ke kotak di atas untuk mulai membaca
-            dengan fitur auto-bookmark &amp; catatan samping.
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {pdfBooks.map((book) => {
-              const progress =
-                book.totalPages > 0
-                  ? Math.round(((book.currentPage || 1) / book.totalPages) * 100)
-                  : 0;
-              return (
-                <Card
-                  key={book.id}
-                  onClick={() => setActiveBookId(book.id)}
-                  className="p-5 flex flex-col justify-between gap-4"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-warning-container text-on-warning-container">
-                          {book.fileType === 'markdown' ? (
-                            <FileCode2 className="h-5 w-5" />
-                          ) : (
-                            <BookOpen className="h-5 w-5" />
-                          )}
-                        </div>
-                        <Badge variant={book.fileType === 'markdown' ? 'primary' : 'warning'}>
-                          {book.fileType === 'markdown' ? 'MD' : 'PDF'}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setImportBookId(book.id);
-                          }}
-                          className="rounded-lg p-1.5 text-on-surface-variant hover:bg-primary-container hover:text-on-primary-container"
-                          title="Scan soal CPNS ke Bank Soal"
-                        >
-                          <ScanSearch className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => handleDeleteBook(book.id, e)}
-                          className="rounded-lg p-1.5 text-on-surface-variant hover:bg-error-container hover:text-on-error-container"
-                          title="Hapus E-Book"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <h4 className="mt-3 text-sm font-bold text-on-surface line-clamp-2">
-                      {book.title}
-                    </h4>
-                    <div className="mt-1 flex items-center gap-2 text-[11px] text-on-surface-variant">
-                      <span>{formatBytes(book.fileSize)}</span>
-                      <span>•</span>
-                      <span>Dibaca {formatRelativeDays(book.lastReadAt || book.createdAt)}</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-mono">
-                      <span className="text-primary font-bold">
-                        Hal. {book.currentPage || 1} / {book.totalPages || '?'}
-                      </span>
-                      <span className="text-on-surface-variant">{progress}%</span>
-                    </div>
-                    <ProgressBar value={progress} colorClass="bg-primary" />
-                  </div>
-                </Card>
-              );
-            })}
+    <>
+      <section className="hero-band cpns-hero cpns-fullbleed -mt-8">
+        <div className="daun-container hero-grid">
+          <div className="hero-left">
+            <div className="t-200 countdown-num">{days === null ? '--' : Math.max(0, days)}</div>
+            <p className="t-17">hari menuju SKD</p>
           </div>
-        )}
+          <div className="hero-right">
+            <h1 className="t-48">
+              {pdfBooks.length === 0 ? 'Belum ada buku di perpustakaan'
+                : daily ? `Baca ${daily} halaman sehari, buku utama tamat sebelum SKD` : 'Lanjutkan bacaanmu'}
+            </h1>
+            <p className="t-17">
+              {pdfBooks.length === 0 ? 'Unggah modul CPNS atau e-book QA, lalu baca sedikit setiap hari.'
+                : main ? `Sisa ${left} halaman di ${main.title}.` : 'Pilih catatan di koleksi untuk mulai membaca.'}
+            </p>
+            <div className="hero-actions">
+              <button type="button" className="btn btn-lime" onClick={main ? () => setBookId(main.id) : pick}>{main ? 'Lanjut baca' : 'Pilih file'}</button>
+              {onTriggerFocus && <button type="button" className="btn btn-outline-light" onClick={onTriggerFocus}>Mode fokus</button>}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="lib-main">
+        <section className="cpns-sec-grid">
+          <div className="cpns-sec-title"><h2 className="t-28">Koleksi</h2></div>
+          <div className="cpns-sec-body">
+            {pdfBooks.length === 0 ? <p className="t-14 muted">Buku yang Anda unggah akan muncul di sini beserta progres bacanya.</p> : (
+              <div>
+                <h3 className="t-28 lib-count">{pdfBooks.length} buku tersimpan</h3>
+                {pdfBooks.map((b) => {
+                  const md = b.fileType === 'markdown';
+                  const pct = b.totalPages > 0 ? Math.round(((b.currentPage || 1) / b.totalPages) * 100) : 0;
+                  return (
+                    <article key={b.id} className="lib-row lib-book">
+                      <div>
+                        <span className="t-12 muted">{md ? 'Markdown' : 'PDF'}</span>
+                        <h4 className="t-17">{b.title}</h4>
+                        <span className="t-14 muted">{formatBytes(b.fileSize)}, dibaca {formatRelativeDays(b.lastReadAt || b.createdAt).toLowerCase()}</span>
+                      </div>
+                      <div className="lib-progress">
+                        {!md && <div className="lib-segs">{Array.from({ length: 40 }, (_, i) => <i key={i} className={i < Math.round(pct * 0.4) ? 'on' : ''} />)}</div>}
+                        <span className="t-14">{md ? 'Tampilan Markdown, 1 halaman' : `Hal. ${b.currentPage || 1} dari ${b.totalPages || '?'}, ${pct}%`}</span>
+                        <div className="lib-inline">
+                          <button type="button" className="text-link" onClick={() => setBookId(b.id)}>Lanjut baca</button>
+                          <button type="button" className="text-link" onClick={() => setImportId(b.id)}>Pindai soal CPNS</button>
+                          <button type="button" className="text-link muted" onClick={() => deletePdfBook(b.id)}>Hapus</button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="cpns-sec-grid">
+          <div className="cpns-sec-title"><h2 className="t-28">Tambah buku</h2></div>
+          <div className="cpns-sec-body">
+            <div className="lib-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
+              <p className="t-17">Seret file PDF atau Markdown ke sini</p>
+              <p className="t-14 muted">Format .pdf, .md, dan .txt. File tersimpan di browser Anda.</p>
+              <button type="button" className="btn btn-outline-ink btn-sm" onClick={pick} disabled={uploading}>{uploading ? 'Memproses file...' : 'Pilih file'}</button>
+            </div>
+            <label className="lib-check">
+              <input type="checkbox" checked={autoScan} onChange={(e) => setAutoScan(e.target.checked)} />
+              <span>
+                <strong className="t-14">Ini e-book soal CPNS, pindai dan masukkan ke bank soal otomatis</strong>
+                <span className="t-12 muted">Fitur pindai mengirim teks halaman ke Gemini untuk dibaca. File aslinya tidak ikut terkirim.</span>
+              </span>
+            </label>
+          </div>
+        </section>
       </div>
-      {importModal}
-    </div>
+
+      <input ref={fileRef} type="file" hidden accept=".pdf,.md,.markdown,.txt,application/pdf,text/markdown,text/plain"
+        onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
+      {modal}
+    </>
   );
 }
