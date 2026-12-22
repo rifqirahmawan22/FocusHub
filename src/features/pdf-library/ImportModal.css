@@ -1,0 +1,26 @@
+.imp-scrim { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 26, 18, .4); }
+.imp-panel { width: min(720px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; background: var(--ground); color: var(--ink); border: 2px solid var(--ink); }
+.imp-head, .imp-between { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.imp-head { padding: 20px 28px 16px; border-bottom: 1px solid var(--hairline); }
+.imp-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 24px 28px; }
+.imp-body > * { flex-shrink: 0; }
+.imp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 16px 28px; border-top: 1px solid var(--hairline); }
+.imp-foot button:disabled { opacity: .5; }
+.imp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.imp-summary { padding-bottom: 14px; border-bottom: 1px solid var(--hairline); }
+.imp-inline { display: inline-flex; align-items: center; gap: 6px; }
+.imp-fit { align-self: flex-start; white-space: normal; }
+.imp-segs { display: flex; gap: 2px; }
+.imp-segs i { flex: 1; max-width: 12px; height: 20px; border-radius: 2px; border: 1.5px solid var(--grey); }
+.imp-segs i.on { background: var(--ink); border-color: var(--ink); }
+.imp-status { display: flex; gap: 12px; align-items: flex-start; }
+.imp-mark { width: 20px; height: 20px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--ink); color: var(--ground); }
+.imp-mark.sm { width: 14px; height: 14px; }
+.imp-mark.hatch { background: var(--hatch); border: 1.5px solid var(--ink); }
+.imp-field { display: flex; flex-direction: column; gap: 6px; }
+.imp-field input { width: 100%; background: transparent; color: var(--ink); font-size: 14px; border-bottom: 2px solid var(--ink); padding: 6px 2px; }
+.imp-q { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--hairline); cursor: pointer; }
+.imp-q input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--ink); }
+.imp-q > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.imp-q.off > div { opacity: .65; }
+.imp-stem { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0; }

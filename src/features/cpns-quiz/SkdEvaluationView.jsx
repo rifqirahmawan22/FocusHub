@@ -313,7 +313,7 @@ export default function SkdEvaluationView({
                               </span>
                               {cleanOpsiSvg ? (
                                 <div
-                                  className="rounded bg-white p-1 border border-hairline"
+                                  className="w-24 h-24 max-w-full rounded bg-white p-1 border border-hairline [&>svg]:w-full [&>svg]:h-full"
                                   dangerouslySetInnerHTML={{ __html: cleanOpsiSvg }}
                                 />
                               ) : (
