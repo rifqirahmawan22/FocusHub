@@ -49,22 +49,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-  if (!dbReady) return undefined;
-  const preload = () => {
-    [loadCpnsQuiz, loadQaRoadmap, loadJobTracker, loadPdfLibrary].forEach((load) =>
-      load().catch(() => {})
-    );
-  };
-  if ('requestIdleCallback' in window) {
-    const id = window.requestIdleCallback(preload, { timeout: 3000 });
-    return () => window.cancelIdleCallback(id);
-  }
-  const id = setTimeout(preload, 1500);
-  return () => clearTimeout(id);
-}, [dbReady]);
+    if (!dbReady) return undefined;
+    const preload = () => {
+      [loadCpnsQuiz, loadQaRoadmap, loadJobTracker, loadPdfLibrary].forEach((load) =>
+        load().catch(() => {})
+      );
+    };
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(preload, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(preload, 1500);
+    return () => clearTimeout(id);
+  }, [dbReady]);
 
   const targetsRecord = useLiveQuery(() => db.settings.get('targets'), []);
   const streakRecord = useLiveQuery(() => db.settings.get('streak'), []);
+  const activityLogRecord = useLiveQuery(() => db.settings.get('activityLog'), []);
   const customApiRecord = useLiveQuery(() => db.settings.get('geminiApiKey'), []);
   const quizzes = useLiveQuery(
     () => db.quizzes.orderBy('createdAt').reverse().toArray(),
@@ -111,6 +112,7 @@ export default function App() {
 
   const targets = targetsRecord?.value;
   const streak = streakRecord?.value;
+  const activityLog = activityLogRecord?.value || {};
   const customApiKey = customApiRecord?.value || '';
   const envApiKey = import.meta.env.VITE_GEMINI_API_KEY;
   const effectiveApiKey =
@@ -171,64 +173,73 @@ export default function App() {
         distractionFree={inExamDistractionFree}
       >
         <ErrorBoundary resetKey={activeTab}>
-        <Suspense fallback={<TabFallback />}>
-        {activeTab === 'dashboard' && (
-          <DashboardView
-            targets={targets}
-            streak={streak}
-            qaTopics={qaTopics}
-            jobs={jobs}
-            quizzes={quizzes}
-            quizHistory={quizHistory}
-            pdfBooks={pdfBooks}
-            onNavigate={setActiveTab}
-            onStartDailyQuiz={() => {
-              setActiveTab('cpns');
-              setQuizQuickLaunch({ type: 'daily10', ts: Date.now() });
-            }}
-            onTriggerFocus={() => setFocusOpen(true)}
-            onQuickAddJob={handleQuickAddJob}
-            onOpenBook={(bookId) => handleOpenBook(bookId, 0)}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
-        )}
+          <Suspense fallback={<TabFallback />}>
+            {activeTab === 'dashboard' && (
+              <DashboardView
+                targets={targets}
+                streak={streak}
+                activityLog={activityLog}
+                qaTopics={qaTopics}
+                qaLogs={qaLogs}
+                jobs={jobs}
+                quizzes={quizzes}
+                quizHistory={quizHistory}
+                pdfBooks={pdfBooks}
+                pdfNotes={pdfNotes}
+                onNavigate={setActiveTab}
+                onStartDailyQuiz={() => {
+                  setActiveTab('cpns');
+                  setQuizQuickLaunch({ type: 'daily10', ts: Date.now() });
+                }}
+                onTriggerFocus={() => setFocusOpen(true)}
+                onQuickAddJob={handleQuickAddJob}
+                onOpenBook={(bookId) => handleOpenBook(bookId, 0)}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
 
-        {activeTab === 'cpns' && (
-          <CpnsQuizView
-            quizzes={quizzes}
-            quizHistory={quizHistory}
-            apiKey={effectiveApiKey}
-            quickLaunchRequest={quizQuickLaunch}
-            onClearQuickLaunch={() => setQuizQuickLaunch(null)}
-            onExamStateChange={setInExamDistractionFree}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
-        )}
+            {activeTab === 'cpns' && (
+              <CpnsQuizView
+                quizzes={quizzes}
+                quizHistory={quizHistory}
+                apiKey={effectiveApiKey}
+                quickLaunchRequest={quizQuickLaunch}
+                onClearQuickLaunch={() => setQuizQuickLaunch(null)}
+                onExamStateChange={setInExamDistractionFree}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
 
-        {activeTab === 'qa' && <QaRoadmapView qaTopics={qaTopics} qaLogs={qaLogs} onTriggerFocus={() => setFocusOpen(true)} />}
+            {activeTab === 'qa' && (
+              <QaRoadmapView
+                qaTopics={qaTopics}
+                qaLogs={qaLogs}
+                onTriggerFocus={() => setFocusOpen(true)}
+              />
+            )}
 
-        {activeTab === 'jobs' && (
-          <JobTrackerView
-            jobs={jobs}
-            quickAddTrigger={jobQuickAddTs}
-            onClearQuickAdd={() => setJobQuickAddTs(0)}
-          />
-        )}
+            {activeTab === 'jobs' && (
+              <JobTrackerView
+                jobs={jobs}
+                quickAddTrigger={jobQuickAddTs}
+                onClearQuickAdd={() => setJobQuickAddTs(0)}
+              />
+            )}
 
-        {activeTab === 'library' && (
-          <PdfLibraryView
-            pdfBooks={pdfBooks}
-            pdfNotes={pdfNotes}
-            requestedBookId={requestedBookId}
-            onClearRequestedBook={() => setRequestedBookId(null)}
-            readTargetPages={readTargetPages}
-            apiKey={effectiveApiKey}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onOpenQuestionBank={() => setActiveTab('cpns')}
-          />
-        )}
-        </Suspense>
-      </ErrorBoundary>
+            {activeTab === 'library' && (
+              <PdfLibraryView
+                pdfBooks={pdfBooks}
+                pdfNotes={pdfNotes}
+                requestedBookId={requestedBookId}
+                onClearRequestedBook={() => setRequestedBookId(null)}
+                readTargetPages={readTargetPages}
+                apiKey={effectiveApiKey}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onOpenQuestionBank={() => setActiveTab('cpns')}
+              />
+            )}
+          </Suspense>
+        </ErrorBoundary>
       </AppShell>
 
       <FocusModeOverlay
@@ -253,8 +264,10 @@ export default function App() {
 
 === src\components\layout\AppShell.jsx ===
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Moon, Sun, Settings } from 'lucide-react';
+import { toDateKey } from '../../utils/dateUtils';
+import { computeStreakStatus } from '../../utils/streakUtils';
 
 export const NAV_ITEMS = [
   { id: 'dashboard', label: 'Beranda' },
@@ -287,13 +300,23 @@ export default function AppShell({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onTriggerFocus]);
 
+  const streakStatus = useMemo(
+    () => computeStreakStatus(streak, toDateKey()),
+    [streak]
+  );
+
+  const streakTitle =
+    streakStatus.status === 'frozen'
+      ? `Streak dibekukan (${streakStatus.freezeUsed}/3 hari · sisa ${streakStatus.freezeRemaining})`
+      : streakStatus.status === 'broken'
+      ? 'Streak sempat terputus — selesaikan 1 aktivitas hari ini untuk mulai lagi'
+      : `Kuota freeze: ${streakStatus.freezeRemaining}/3 hari berturut-turut`;
+
   /*
    * PENTING: posisi `children` di pohon React HARUS sama di semua mode.
-   * Versi lama me-return <div>{children}</div> saat distractionFree, sehingga
-   * posisi children berubah -> React membongkar & memasang ulang halaman
-   * (CpnsQuizView ter-reset ke 'home' tepat setelah soal selesai dibuat).
-   * Sekarang chrome (header/nav) hanya disembunyikan secara kondisional,
-   * sedangkan <main> + children selalu berada di slot yang sama.
+   * Chrome (header/nav) hanya disembunyikan secara kondisional,
+   * sedangkan <main> + children selalu berada di slot yang sama agar
+   * CpnsQuizView tidak ter-reset saat masuk mode ujian CAT.
    */
   const showChrome = !distractionFree;
 
@@ -341,8 +364,9 @@ export default function AppShell({
               Mode fokus
             </button>
 
-            <span className="hidden sm:inline t-14 tabular">
-              Streak {streak?.count || 0} hari
+            <span className="hidden sm:inline t-14 tabular" title={streakTitle}>
+              Streak {streakStatus.count} hari
+              {streakStatus.status === 'frozen' ? ' (Freeze)' : ''}
             </span>
 
             <button
@@ -919,6 +943,7 @@ export function SlideOverDrawer({ open, onClose, title, subtitle, children }) {
 import Dexie from 'dexie';
 import { INITIAL_QA_CURRICULUM, STARTER_CPNS_QUIZ } from './seedData';
 import { toDateKey } from '../utils/dateUtils';
+import { computeStreakStatus } from '../utils/streakUtils';
 
 export const db = new Dexie('FocusHubDB');
 
@@ -978,9 +1003,9 @@ export async function initializeDatabase() {
         key: 'targets',
         value: {
           cpnsTitle: 'Target Tes SKD CPNS',
-          cpnsDate: defaultCpns.toISOString().split('T')[0],
+          cpnsDate: toDateKey(defaultCpns),
           qaTitle: 'Target Siap Kerja QA & Katalon',
-          qaDate: defaultQa.toISOString().split('T')[0],
+          qaDate: toDateKey(defaultQa),
           focusAnchor: 'Lolos CPNS & Dapat Kerja QA Engineer. Jangan kalah sama doomscrolling!',
         },
       });
@@ -993,6 +1018,7 @@ export async function initializeDatabase() {
         value: {
           count: 0,
           lastActiveDate: null,
+          frozenDates: [],
           totalFocusSessions: 0,
           totalPomodoroMinutes: 0,
         },
@@ -1047,40 +1073,70 @@ export async function deletePdfBook(bookId) {
   });
 }
 
-export async function recordFocusActivity(minutes = 25) {
+export async function recordStreakActivity({ source = 'focus', minutes = 0 } = {}) {
   const today = toDateKey();
-  const record = await db.settings.get('streak');
-  const current = record?.value || {
-    count: 0,
-    lastActiveDate: null,
-    totalFocusSessions: 0,
-    totalPomodoroMinutes: 0,
-  };
 
-  let newCount = current.count;
-  if (current.lastActiveDate !== today) {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = toDateKey(yesterday);
-    newCount = current.lastActiveDate === yesterdayStr ? current.count + 1 : 1;
-  }
+  return db.transaction('rw', db.settings, async () => {
+    const [streakRec, logRec] = await Promise.all([
+      db.settings.get('streak'),
+      db.settings.get('activityLog'),
+    ]);
 
-  const logRecord = await db.settings.get('activityLog');
-  const log = { ...(logRecord?.value || {}) };
-  const dayKey = toDateKey();
-  const prev = log[dayKey] || { sessions: 0, minutes: 0 };
-  log[dayKey] = { sessions: prev.sessions + 1, minutes: prev.minutes + minutes };
-  await db.settings.put({ key: 'activityLog', value: log });
+    const current = streakRec?.value || {
+      count: 0,
+      lastActiveDate: null,
+      frozenDates: [],
+      totalFocusSessions: 0,
+      totalPomodoroMinutes: 0,
+    };
 
-  await db.settings.put({
-    key: 'streak',
-    value: {
+    const status = computeStreakStatus(current, today);
+    let newCount = current.count || 0;
+    const frozenSet = new Set(Array.isArray(current.frozenDates) ? current.frozenDates : []);
+
+    if (status.isActiveToday) {
+      newCount = Math.max(1, current.count || 1);
+    } else if (status.status === 'pending') {
+      newCount = (current.count || 0) + 1;
+    } else if (status.status === 'frozen') {
+      status.pendingFrozenDates.forEach((d) => frozenSet.add(d));
+      newCount = (current.count || 0) + 1;
+    } else {
+      newCount = 1;
+    }
+
+    const nextFrozenDates = [...frozenSet].sort().slice(-365);
+
+    const log = { ...(logRec?.value || {}) };
+    const prev = log[today] || { sessions: 0, minutes: 0, quiz: 0, qa: 0, focus: 0 };
+    const isQuiz = source === 'quiz' || source === 'tryout';
+    const isQa = source === 'qa';
+    const isFocus = source === 'focus';
+
+    log[today] = {
+      sessions: (prev.sessions || 0) + 1,
+      minutes: (prev.minutes || 0) + (Number(minutes) || 0),
+      quiz: (prev.quiz || 0) + (isQuiz ? 1 : 0),
+      qa: (prev.qa || 0) + (isQa ? 1 : 0),
+      focus: (prev.focus || 0) + (isFocus ? 1 : 0),
+    };
+
+    const nextStreak = {
       count: newCount,
       lastActiveDate: today,
-      totalFocusSessions: (current.totalFocusSessions || 0) + 1,
-      totalPomodoroMinutes: (current.totalPomodoroMinutes || 0) + minutes,
-    },
+      frozenDates: nextFrozenDates,
+      totalFocusSessions: (current.totalFocusSessions || 0) + (isFocus ? 1 : 0),
+      totalPomodoroMinutes: (current.totalPomodoroMinutes || 0) + (isFocus ? Number(minutes) || 0 : 0),
+    };
+
+    await db.settings.put({ key: 'activityLog', value: log });
+    await db.settings.put({ key: 'streak', value: nextStreak });
+    return nextStreak;
   });
+}
+
+export async function recordFocusActivity(minutes = 25) {
+  return recordStreakActivity({ source: 'focus', minutes });
 }
 
 export async function exportAllDataAsJson() {
@@ -1123,38 +1179,41 @@ export async function importBackupJson(jsonText) {
   const parsed = JSON.parse(jsonText);
   if (!parsed?.data) throw new Error('Format backup JSON tidak valid.');
 
-  const { settings, quizzes, qaTopics, qaLogs, jobs, pdfNotes } = parsed.data;
+  const { settings, quizzes, quizHistory, qaTopics, qaLogs, jobs, pdfNotes } = parsed.data;
   await db.transaction(
     'rw',
-    [db.settings, db.quizzes, db.qaTopics, db.qaLogs, db.jobs, db.pdfNotes],
+    [db.settings, db.quizzes, db.quizHistory, db.qaTopics, db.qaLogs, db.jobs, db.pdfNotes],
     async () => {
       if (Array.isArray(settings) && settings.length > 0) {
         await db.settings.bulkPut(settings);
       }
-      if (Array.isArray(quizzes) && quizzes.length > 0) {
+      if (Array.isArray(quizzes)) {
         await db.quizzes.clear();
-        await db.quizzes.bulkAdd(quizzes);
+        if (quizzes.length > 0) await db.quizzes.bulkPut(quizzes);
+      }
+      if (Array.isArray(quizHistory)) {
+        await db.quizHistory.clear();
+        if (quizHistory.length > 0) await db.quizHistory.bulkPut(quizHistory);
       }
       if (Array.isArray(qaTopics) && qaTopics.length > 0) {
         await db.qaTopics.clear();
-        await db.qaTopics.bulkAdd(qaTopics);
+        await db.qaTopics.bulkPut(qaTopics);
       }
       if (Array.isArray(qaLogs)) {
         await db.qaLogs.clear();
-        if (qaLogs.length > 0) await db.qaLogs.bulkAdd(qaLogs);
+        if (qaLogs.length > 0) await db.qaLogs.bulkPut(qaLogs);
       }
       if (Array.isArray(jobs)) {
         await db.jobs.clear();
-        if (jobs.length > 0) await db.jobs.bulkAdd(jobs);
+        if (jobs.length > 0) await db.jobs.bulkPut(jobs);
       }
       if (Array.isArray(pdfNotes)) {
         await db.pdfNotes.clear();
-        if (pdfNotes.length > 0) await db.pdfNotes.bulkAdd(pdfNotes);
+        if (pdfNotes.length > 0) await db.pdfNotes.bulkPut(pdfNotes);
       }
     }
   );
 }
-
 
 === src\db\seedData.js ===
 
@@ -1452,7 +1511,8 @@ export const STARTER_CPNS_QUIZ = {
 === src\features\cpns-quiz\CpnsQuizView.jsx ===
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { db } from '../../db/database';
+import { db, recordStreakActivity } from '../../db/database';
+import { formatShortDateId } from '../../utils/dateUtils';
 import {
   SKD_CURRICULUM,
   SKD_RULES,
@@ -1490,19 +1550,24 @@ export default function CpnsQuizView({
 
   // Generation state
   const [isGenerating, setIsGenerating] = useState(false);
+  const [genMode, setGenMode] = useState(null); // 'drill' | 'tryout' | null
   const [genProgress, setGenProgress] = useState(null);
+  const [displayPct, setDisplayPct] = useState(0);
   const [genError, setGenError] = useState(null);
+  const [partialResult, setPartialResult] = useState(null);
 
   // Active session state
   const [sessionMeta, setSessionMeta] = useState(null);
   const [evaluationData, setEvaluationData] = useState(null);
   const [sessionError, setSessionError] = useState(null);
   const mountedRef = useRef(true);
+  const abortRef = useRef(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      abortRef.current?.abort();
     };
   }, []);
 
@@ -1521,6 +1586,31 @@ export default function CpnsQuizView({
   useEffect(() => {
     setSubMateri('ALL');
   }, [subtes]);
+
+  // Ticker halus: persenan terus naik selama batch Gemini berlangsung
+  useEffect(() => {
+    if (!isGenerating || !genProgress) return undefined;
+    if ((genProgress.percent || 0) >= 100) return undefined;
+    const ceiling = Math.max(0, (genProgress.batchEndPct ?? 90) - 4);
+
+    const id = setInterval(() => {
+      setDisplayPct((prev) => {
+        if (prev >= ceiling) return prev;
+        const step = Math.max(1, Math.ceil((ceiling - prev) * 0.12));
+        return Math.min(ceiling, prev + step);
+      });
+    }, 450);
+    return () => clearInterval(id);
+  }, [isGenerating, genProgress]);
+
+  const handleCancelGenerate = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsGenerating(false);
+    setGenMode(null);
+    setGenProgress(null);
+    setDisplayPct(0);
+  };
 
   const startSession = useCallback(
     ({ mode, title, questions, durationSeconds = 0, perQuestionSeconds = 0 }) => {
@@ -1543,6 +1633,27 @@ export default function CpnsQuizView({
       return true;
     },
     []
+  );
+
+  const finishToExam = useCallback(
+    async (sessionPayload) => {
+      setDisplayPct(100);
+      setGenProgress((p) => ({
+        ...(p || {}),
+        stageLabel: 'Soal siap! Membuka layar ujian CAT...',
+        percent: 100,
+        generatedCount: sessionPayload.questions.length,
+        totalCount: sessionPayload.questions.length,
+      }));
+      await new Promise((r) => setTimeout(r, 500));
+      if (!mountedRef.current) return;
+      setIsGenerating(false);
+      setGenMode(null);
+      setGenProgress(null);
+      setDisplayPct(0);
+      startSession(sessionPayload);
+    },
+    [startSession]
   );
 
   useEffect(() => {
@@ -1596,6 +1707,9 @@ export default function CpnsQuizView({
           questionsJson: JSON.stringify(sessionMeta.questions),
           userAnswersJson: JSON.stringify(userAnswers),
         });
+        await recordStreakActivity({
+          source: sessionMeta.mode === 'tryout' ? 'tryout' : 'quiz',
+        });
       } catch (err) {
         console.error('Gagal menyimpan riwayat:', err);
         if (mountedRef.current) {
@@ -1610,70 +1724,118 @@ export default function CpnsQuizView({
 
   const handleGenerateDrill = async () => {
     if (isGenerating) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setGenError(null);
     setSessionError(null);
+    setPartialResult(null);
+    setGenMode('drill');
     setIsGenerating(true);
+    setDisplayPct(4);
     setGenProgress({
       stageLabel: `Menyusun ${questionCount} soal ${subtes}...`,
       generatedCount: 0,
       totalCount: questionCount,
+      percent: 0,
+      batchEndPct: questionCount <= 5 ? 95 : Math.round((5 / questionCount) * 100),
     });
+
     try {
       const res = await generateSubtesDrill({
         apiKey,
         subtes,
         subMateri,
         count: questionCount,
+        signal: controller.signal,
         onProgress: (p) => {
-          if (mountedRef.current) setGenProgress(p);
+          if (!mountedRef.current) return;
+          setGenProgress(p);
+          setDisplayPct((prev) => Math.max(prev, p.percent || 0));
         },
       });
-      if (!mountedRef.current) return;
-      startSession({
+      if (!mountedRef.current || controller.signal.aborted) return;
+      await finishToExam({
         mode: 'drill',
         title: res.title,
         questions: res.questions,
         perQuestionSeconds: useTimer ? 90 : 0,
       });
     } catch (err) {
-      if (mountedRef.current) {
+      if (!mountedRef.current) return;
+      if (!controller.signal.aborted) {
         setGenError(err?.message || 'Gagal membuat soal dari Gemini API.');
+        if (Array.isArray(err?.partialQuestions) && err.partialQuestions.length > 0) {
+          setPartialResult({
+            mode: 'drill',
+            title: `Latihan ${subtes} (Parsial ${err.partialQuestions.length} Soal)`,
+            questions: err.partialQuestions,
+            perQuestionSeconds: useTimer ? 90 : 0,
+          });
+        }
       }
-    } finally {
-      if (mountedRef.current) setIsGenerating(false);
+      setIsGenerating(false);
+      setGenMode(null);
+      setGenProgress(null);
+      setDisplayPct(0);
     }
   };
 
   const handleGenerateTryout110 = async () => {
     if (isGenerating) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setGenError(null);
     setSessionError(null);
+    setPartialResult(null);
+    setGenMode('tryout');
     setIsGenerating(true);
+    setDisplayPct(2);
     setGenProgress({
       stageLabel: 'Memulai penyusunan 110 Soal Try Out Akbar SKD...',
       generatedCount: 0,
       totalCount: 110,
+      percent: 0,
+      batchEndPct: 9,
     });
+
     try {
       const res = await generateTryoutAkbar110({
         apiKey,
+        signal: controller.signal,
         onProgress: (p) => {
-          if (mountedRef.current) setGenProgress(p);
+          if (!mountedRef.current) return;
+          setGenProgress(p);
+          setDisplayPct((prev) => Math.max(prev, p.percent || 0));
         },
       });
-      if (!mountedRef.current) return;
-      startSession({
+      if (!mountedRef.current || controller.signal.aborted) return;
+      await finishToExam({
         mode: 'tryout',
         title: res.title,
         questions: res.questions,
         durationSeconds: SKD_RULES.TRYOUT_DURATION_SECONDS,
       });
     } catch (err) {
-      if (mountedRef.current) {
+      if (!mountedRef.current) return;
+      if (!controller.signal.aborted) {
         setGenError(err?.message || 'Gagal menyusun Try Out 110 soal.');
+        if (Array.isArray(err?.partialQuestions) && err.partialQuestions.length > 0) {
+          setPartialResult({
+            mode: 'drill',
+            title: `Try Out Parsial (${err.partialQuestions.length} Soal)`,
+            questions: err.partialQuestions,
+            perQuestionSeconds: 55,
+          });
+        }
       }
-    } finally {
-      if (mountedRef.current) setIsGenerating(false);
+      setIsGenerating(false);
+      setGenMode(null);
+      setGenProgress(null);
+      setDisplayPct(0);
     }
   };
 
@@ -1727,7 +1889,8 @@ export default function CpnsQuizView({
     () => quizHistory.filter((h) => h.mode === 'tryout' || h.maxScore === 550),
     [quizHistory]
   );
-  const latestTryout = tryouts[0] || quizHistory[0] || null;
+  // Pisahkan Try Out penuh dari latihan subtes agar bar PG 65/80/166 akurat
+  const latestTryout = tryouts[0] || null;
 
   const historyStats = useMemo(() => {
     const highestTryout =
@@ -1789,11 +1952,8 @@ export default function CpnsQuizView({
   }
 
   const syllabusItems = SKD_CURRICULUM[subtes] || [];
-  const progressPct =
-    genProgress?.totalCount > 0
-      ? Math.round((genProgress.generatedCount / genProgress.totalCount) * 100)
-      : 10;
-  const filledSegs = Math.max(1, Math.min(10, Math.round((progressPct / 100) * 10)));
+  const progressPct = Math.min(100, Math.max(0, displayPct));
+  const filledSegs = Math.max(0, Math.min(10, Math.round((progressPct / 100) * 10)));
 
   const twkScore = latestTryout ? latestTryout.twkScore || 0 : 0;
   const tiuScore = latestTryout ? latestTryout.tiuScore || 0 : 0;
@@ -1801,6 +1961,52 @@ export default function CpnsQuizView({
 
   return (
     <>
+      {/* Modal Progress Mengambang (terlihat dari Hero maupun tombol bawah) */}
+      {isGenerating && genProgress && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div
+            role="status"
+            aria-live="polite"
+            className="w-full max-w-md border-2 border-ink bg-ground text-ink p-7 flex flex-col gap-5"
+          >
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="t-28">
+                {genMode === 'tryout'
+                  ? 'Menyusun Try Out 110'
+                  : `Menyusun ${questionCount} soal ${subtes}`}
+              </h2>
+              <span className="t-28 tabular">{progressPct}%</span>
+            </div>
+
+            <div className="cpns-gen-segs">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <div key={i} className={`cpns-gen-seg ${i < filledSegs ? 'filled' : ''}`} />
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="t-14 font-medium">{genProgress.stageLabel}</span>
+              <span className="t-12 muted tabular">
+                {genProgress.generatedCount} / {genProgress.totalCount} soal siap
+                {genProgress.totalBatches
+                  ? ` · Batch ${genProgress.currentBatch}/${genProgress.totalBatches}`
+                  : ''}
+              </span>
+            </div>
+
+            {progressPct < 100 && (
+              <button
+                type="button"
+                onClick={handleCancelGenerate}
+                className="btn btn-outline-ink btn-sm self-start"
+              >
+                Batalkan
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* A. HERO BAND */}
       <section className="hero-band cpns-hero cpns-fullbleed -mt-8">
         <div className="daun-container hero-grid">
@@ -1810,7 +2016,7 @@ export default function CpnsQuizView({
             </div>
             <p className="t-17 tabular">
               {latestTryout
-                ? `Skor terakhir dari ${latestTryout.maxScore}`
+                ? `Skor Try Out terakhir dari ${latestTryout.maxScore}`
                 : 'Ambang batas total SKD (311)'}
             </p>
           </div>
@@ -1891,6 +2097,7 @@ export default function CpnsQuizView({
             </button>
           </div>
         )}
+
         {/* TAB 1: LATIHAN PER SUBTES */}
         {activeSubTab === 'drill' && (
           <>
@@ -1908,7 +2115,7 @@ export default function CpnsQuizView({
                 </h3>
 
                 <div className="flex flex-col gap-3 w-full max-w-[708px]">
-                  <div className="tryout-band">
+                  <div className="tryout-band has-dates">
                     <div className="threshold-line" />
                     <span className="threshold-label">Batas lolos 311</span>
 
@@ -1918,9 +2125,10 @@ export default function CpnsQuizView({
                       .map((item, idx, arr) => {
                         const pct = Math.min(100, Math.max(10, Math.round((item.totalScore / 550) * 100)));
                         const heightPx = Math.round((pct / 100) * 110);
-                        const leftPct = 10 + idx * 10;
+                        const leftPct = 10 + idx * 11;
                         const passed = item.totalScore >= 311;
                         const isLast = idx === arr.length - 1;
+                        const dateLabel = formatShortDateId(item.createdAt);
                         return (
                           <div
                             key={item.id}
@@ -1928,8 +2136,10 @@ export default function CpnsQuizView({
                               !passed ? 'hatched' : isLast ? 'solid' : 'mid'
                             }`}
                             style={{ left: `${leftPct}%`, height: `${heightPx}px` }}
+                            title={`${item.title} · ${dateLabel} — TWK ${item.twkScore}, TIU ${item.tiuScore}, TKP ${item.tkpScore}`}
                           >
                             <span className="tryout-val">{item.totalScore}</span>
+                            <span className="tryout-date">{dateLabel}</span>
                           </div>
                         );
                       })}
@@ -1951,44 +2161,56 @@ export default function CpnsQuizView({
                   </div>
 
                   {showAngkaTable && tryouts.length > 0 && (
-                    <table className="w-full border-collapse mt-2">
-                      <thead>
-                        <tr>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            Try out
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            TWK
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            TIU
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            TKP
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            Total
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="tabular text-sm">
-                        {tryouts.slice(0, 6).map((t) => (
-                          <tr key={t.id}>
-                            <td className="py-2.5 border-b border-hairline font-medium">{t.title}</td>
-                            <td className="py-2.5 border-b border-hairline">{t.twkScore}</td>
-                            <td className="py-2.5 border-b border-hairline">{t.tiuScore}</td>
-                            <td className="py-2.5 border-b border-hairline">{t.tkpScore}</td>
-                            <td className="py-2.5 border-b border-hairline font-bold">{t.totalScore}</td>
-                            <td className="py-2.5 border-b border-hairline">
-                              {t.isPassedPG ? 'Lolos' : 'Belum lolos'}
-                            </td>
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse mt-2">
+                        <thead>
+                          <tr>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              Tanggal
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              Try out
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              TWK
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              TIU
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              TKP
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              Total
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
+                              Status
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="tabular text-sm">
+                          {tryouts.slice(0, 6).map((t) => (
+                            <tr key={t.id}>
+                              <td className="py-2.5 pr-3 muted border-b border-hairline whitespace-nowrap">
+                                {formatShortDateId(t.createdAt)}
+                              </td>
+                              <td className="py-2.5 pr-3 border-b border-hairline font-medium">
+                                {t.title}
+                              </td>
+                              <td className="py-2.5 pr-3 border-b border-hairline">{t.twkScore}</td>
+                              <td className="py-2.5 pr-3 border-b border-hairline">{t.tiuScore}</td>
+                              <td className="py-2.5 pr-3 border-b border-hairline">{t.tkpScore}</td>
+                              <td className="py-2.5 pr-3 border-b border-hairline font-bold">
+                                {t.totalScore}
+                              </td>
+                              <td className="py-2.5 border-b border-hairline whitespace-nowrap">
+                                {t.isPassedPG ? 'Lolos' : 'Belum lolos'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </div>
               </div>
@@ -2200,26 +2422,23 @@ export default function CpnsQuizView({
                   </label>
                 </div>
 
-                {isGenerating && genProgress && (
-                  <div className="flex flex-col gap-2.5 max-w-[480px] pt-2">
-                    <div className="cpns-gen-segs">
-                      {Array.from({ length: 10 }).map((_, i) => (
-                        <div key={i} className={`cpns-gen-seg ${i < filledSegs ? 'filled' : ''}`} />
-                      ))}
-                    </div>
-                    <div className="flex items-baseline justify-between gap-4 t-14">
-                      <span>{genProgress.stageLabel}</span>
-                      <span className="tabular font-semibold">{progressPct}%</span>
-                    </div>
-                  </div>
-                )}
-
                 {genError && (
                   <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded bg-error-container text-on-error-container text-xs">
                     <span>{genError}</span>
-                    <button type="button" onClick={onOpenSettings} className="text-link">
-                      Atur API Key
-                    </button>
+                    <div className="flex items-center gap-4">
+                      {partialResult && (
+                        <button
+                          type="button"
+                          onClick={() => startSession(partialResult)}
+                          className="text-link font-bold"
+                        >
+                          Kerjakan {partialResult.questions.length} soal yang sudah siap
+                        </button>
+                      )}
+                      <button type="button" onClick={onOpenSettings} className="text-link">
+                        Atur API Key
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -2264,7 +2483,7 @@ export default function CpnsQuizView({
           </>
         )}
 
-        {/* TAB 2: TRY OUT 110 SOAL (CPNS-to.html & CPNS-toLoad.html) */}
+        {/* TAB 2: TRY OUT 110 SOAL */}
         {activeSubTab === 'tryout' && (
           <>
             {/* A. KOMPOSISI 110 SOAL */}
@@ -2322,7 +2541,7 @@ export default function CpnsQuizView({
               </div>
             </section>
 
-            {/* B. CARA KERJA & GENERATE PROGRESS */}
+            {/* B. CARA KERJA & GENERATE */}
             <section className="cpns-sec-grid">
               <div className="cpns-sec-title">
                 <h2 className="t-28">Mulai simulasi</h2>
@@ -2330,46 +2549,39 @@ export default function CpnsQuizView({
 
               <div className="cpns-sec-body">
                 <div className="flex flex-col gap-2 t-14">
-                  <p>1. Soal disusun bertahap dalam 10 batch (10–12 soal) agar respons Gemini API lengkap.</p>
-                  <p>2. Timer 100 menit berjalan otomatis dan akan mengirim jawaban saat waktu habis.</p>
+                  <p>1. Soal disusun bertahap dalam 14 batch ringan (3–11 soal) agar respons Gemini API lengkap.</p>
+                  <p>2. Timer 100 menit berjalan otomatis, bisa dijeda (P), dan mengirim jawaban saat waktu habis.</p>
                   <p>3. Setelah selesai, seluruh paket soal tersimpan offline di tab Riwayat.</p>
                 </div>
 
-                {isGenerating && genProgress ? (
-                  <div className="flex flex-col gap-3 max-w-[480px]">
-                    <div className="cpns-gen-segs">
-                      {Array.from({ length: 10 }).map((_, i) => (
-                        <div
-                          key={i}
-                          className={`cpns-gen-seg ${i < filledSegs ? 'filled' : ''}`}
-                        />
-                      ))}
-                    </div>
-                    <div className="flex items-baseline justify-between gap-4 t-14">
-                      <span>{genProgress.stageLabel}</span>
-                      <span className="tabular font-bold">
-                        {genProgress.generatedCount} / {genProgress.totalCount} soal ({progressPct}%)
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={handleGenerateTryout110}
-                      className="btn btn-lime"
-                    >
-                      Generate &amp; mulai try out 110 soal
-                    </button>
-                  </div>
-                )}
+                <div>
+                  <button
+                    type="button"
+                    disabled={isGenerating}
+                    onClick={handleGenerateTryout110}
+                    className="btn btn-lime disabled:opacity-60"
+                  >
+                    {isGenerating ? 'Menyusun try out...' : 'Generate & mulai try out 110 soal'}
+                  </button>
+                </div>
 
                 {genError && (
                   <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded bg-error-container text-on-error-container text-xs">
                     <span>{genError}</span>
-                    <button type="button" onClick={onOpenSettings} className="text-link">
-                      Atur API Key
-                    </button>
+                    <div className="flex items-center gap-4">
+                      {partialResult && (
+                        <button
+                          type="button"
+                          onClick={() => startSession(partialResult)}
+                          className="text-link font-bold"
+                        >
+                          Kerjakan {partialResult.questions.length} soal yang sudah siap
+                        </button>
+                      )}
+                      <button type="button" onClick={onOpenSettings} className="text-link">
+                        Atur API Key
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -2427,10 +2639,10 @@ export default function CpnsQuizView({
           </>
         )}
 
-        {/* TAB 3: RIWAYAT (CPNS-riwayat.html) */}
+        {/* TAB 3: RIWAYAT */}
         {activeSubTab === 'history' && (
           <div className="flex flex-col gap-12">
-            {/* A. Four figures in one row, NOT tiles */}
+            {/* A. Four figures in one row */}
             <section className="grid grid-cols-2 lg:grid-cols-4 gap-8" aria-label="Ringkasan riwayat latihan">
               <div className="flex flex-col gap-2">
                 <span className="t-48 tabular">{historyStats.highestTryout} / 550</span>
@@ -2494,7 +2706,17 @@ export default function CpnsQuizView({
                         item.maxScore > 0
                           ? Math.min(100, Math.round((item.totalScore / item.maxScore) * 100))
                           : 0;
-                      const tickPct = item.maxScore === 550 ? 56.55 : 55;
+                      const qs = safeParseJson(item.questionsJson, []);
+                      const twkN = qs.filter((q) => (q?.subtes || q?.category) === 'TWK').length;
+                      const tiuN = qs.filter((q) => (q?.subtes || q?.category) === 'TIU').length;
+                      const tkpN = qs.filter((q) => (q?.subtes || q?.category) === 'TKP').length;
+                      const pgScore =
+                        (twkN > 0 ? Math.round((twkN * 5 * 65) / 150) : 0) +
+                        (tiuN > 0 ? Math.round((tiuN * 5 * 80) / 175) : 0) +
+                        (tkpN > 0 ? Math.round((tkpN * 5 * 166) / 225) : 0);
+                      const tickPct =
+                        item.maxScore > 0 ? Math.round((pgScore / item.maxScore) * 100) : 56.55;
+
                       return (
                         <tr key={item.id}>
                           <td className="py-4 pr-3 muted border-b border-hairline whitespace-nowrap">
@@ -2974,11 +3196,13 @@ export default function SkdEvaluationView({
     return questions
       .map((q, idx) => ({ q, idx }))
       .filter(({ q, idx }) => {
+        if (!q) return false;
         const subtes = q.subtes || q.category || 'TWK';
         if (filterTab === 'WRONG') {
           if (subtes === 'TKP') {
             const ans = userAnswers[idx];
-            const pts = ans !== undefined && q.tkpScores ? q.tkpScores[ans] : 0;
+            const pts =
+              ans !== undefined && Array.isArray(q.tkpScores) ? q.tkpScores[ans] : 0;
             return pts < 5;
           }
           return userAnswers[idx] !== q.correctIndex;
@@ -2990,6 +3214,7 @@ export default function SkdEvaluationView({
       });
   }, [questions, userAnswers, filterTab]);
 
+  const isFullTryout = evalResult.maxScore === 550;
   const totalDeficit = Math.max(0, 311 - evalResult.totalScore);
 
   return (
@@ -3005,7 +3230,7 @@ export default function SkdEvaluationView({
             <h1 className="t-48">
               {evalResult.isPassedPG
                 ? 'Lolos passing grade SKD'
-                : evalResult.maxScore === 550
+                : isFullTryout
                 ? `Belum lolos, kurang ${totalDeficit} poin dari batas 311`
                 : 'Belum memenuhi passing grade di salah satu subtes'}
             </h1>
@@ -3018,7 +3243,7 @@ export default function SkdEvaluationView({
             <div className="hero-actions">
               {onRetryOffline && (
                 <button type="button" onClick={onRetryOffline} className="btn btn-lime">
-                  Ulangi try out
+                  {isFullTryout ? 'Ulangi try out' : 'Ulangi latihan'}
                 </button>
               )}
               <button type="button" onClick={onBack} className="btn btn-outline-light">
@@ -3079,7 +3304,8 @@ export default function SkdEvaluationView({
               ]
                 .filter(Boolean)
                 .map((sub) => {
-                  const pct = sub.max > 0 ? Math.min(100, Math.round((sub.score / sub.max) * 100)) : 0;
+                  const pct =
+                    sub.max > 0 ? Math.min(100, Math.round((sub.score / sub.max) * 100)) : 0;
                   const pgPct = sub.max > 0 ? Math.round((sub.pg / sub.max) * 100) : 0;
                   const diff = sub.pg - sub.score;
                   return (
@@ -3143,7 +3369,10 @@ export default function SkdEvaluationView({
           </div>
 
           <div className="cpns-sec-body">
-            <div className="flex flex-wrap items-center gap-7 border-b border-hairline" role="tablist">
+            <div
+              className="flex flex-wrap items-center gap-7 border-b border-hairline"
+              role="tablist"
+            >
               {[
                 { id: 'ALL', label: `Semua (${questions.length})` },
                 ...(evalResult.twkCount > 0 ? [{ id: 'TWK', label: 'TWK' }] : []),
@@ -3154,6 +3383,8 @@ export default function SkdEvaluationView({
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={filterTab === tab.id}
                   onClick={() => setFilterTab(tab.id)}
                   className={`pb-3 -mb-[1px] text-sm font-medium border-b-[3px] ${
                     filterTab === tab.id
@@ -3178,128 +3409,139 @@ export default function SkdEvaluationView({
             </div>
 
             <div className="flex flex-col">
-              {visibleItems.map(({ q, idx }) => {
-                const userAns = userAnswers[idx];
-                const subtes = q.subtes || q.category || 'TWK';
-                const isTkp = subtes === 'TKP';
-                const tkpPointsEarned =
-                  isTkp && userAns !== undefined && Array.isArray(q.tkpScores)
-                    ? q.tkpScores[userAns]
-                    : userAns === q.correctIndex
-                    ? 5
-                    : 0;
-                const isCorrect = userAns === q.correctIndex;
-                const cleanSvgSoal = sanitizeSvgMarkup(q.svg_soal);
-                const hasOpsiSvg = Array.isArray(q.opsi_svg) && q.opsi_svg.length === 5;
+              {visibleItems.length === 0 ? (
+                <div className="py-10 text-sm muted border-t border-b border-hairline">
+                  {filterTab === 'WRONG'
+                    ? 'Semua jawaban pada sesi ini sudah maksimal. Mantap!'
+                    : 'Tidak ada soal pada filter ini.'}
+                </div>
+              ) : (
+                visibleItems.map(({ q, idx }) => {
+                  const userAns = userAnswers[idx];
+                  const subtes = q.subtes || q.category || 'TWK';
+                  const isTkp = subtes === 'TKP';
+                  const tkpPointsEarned =
+                    isTkp && userAns !== undefined && Array.isArray(q.tkpScores)
+                      ? q.tkpScores[userAns]
+                      : userAns === q.correctIndex
+                      ? 5
+                      : 0;
+                  const isCorrect = userAns === q.correctIndex;
+                  const cleanSvgSoal = sanitizeSvgMarkup(q.svg_soal, '0 0 320 120');
+                  const cleanedOpsiSvgs = Array.isArray(q.opsi_svg)
+                    ? q.opsi_svg.slice(0, 5).map((svg) => sanitizeSvgMarkup(svg, '0 0 80 80'))
+                    : [];
+                  const hasOpsiSvg =
+                    cleanedOpsiSvgs.length === 5 && cleanedOpsiSvgs.every(Boolean);
+                  const safeOptions = Array.isArray(q.options) ? q.options : [];
 
-                return (
-                  <article
-                    key={idx}
-                    className="py-8 first:pt-2 border-b border-hairline last:border-b-0 flex flex-col gap-5"
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-4">
-                      <div className="flex flex-wrap items-baseline gap-3.5">
-                        <span className="t-28 tabular">Soal {idx + 1}</span>
-                        <span className="t-14 muted">
-                          {subtes}, {q.sub_materi || q.subtopic || subtes}
-                        </span>
-                        {q.referensi && (
-                          <span className="t-12 px-2 py-0.5 rounded border border-hairline text-grey">
-                            {q.referensi}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-sm font-semibold tabular">
-                        {isTkp
-                          ? `Poin Anda: ${userAns !== undefined ? tkpPointsEarned : 0} / 5`
-                          : isCorrect
-                          ? 'Benar (+5)'
-                          : userAns === undefined
-                          ? 'Kosong (0)'
-                          : 'Salah (0)'}
-                      </div>
-                    </div>
-
-                    <div className="t-17 max-w-[68ch] whitespace-pre-line">
-                      <MathText text={q.question} />
-                    </div>
-
-                    {cleanSvgSoal && (
-                      <div
-                        className="flex justify-center rounded border border-hairline bg-white p-3 overflow-x-auto max-w-[68ch]"
-                        dangerouslySetInnerHTML={{ __html: cleanSvgSoal }}
-                      />
-                    )}
-
-                    <div
-                      className={
-                        hasOpsiSvg
-                          ? 'grid grid-cols-2 sm:grid-cols-5 gap-2 border-t border-b border-hairline py-3'
-                          : 'border-t border-b border-hairline'
-                      }
+                  return (
+                    <article
+                      key={idx}
+                      className="py-8 first:pt-2 border-b border-hairline last:border-b-0 flex flex-col gap-5"
                     >
-                      {q.options.map((opt, oIdx) => {
-                        const isRightOpt = oIdx === q.correctIndex;
-                        const isUserOpt = oIdx === userAns;
-                        const tkpScoreOpt =
-                          isTkp && Array.isArray(q.tkpScores) ? q.tkpScores[oIdx] : null;
-                        const cleanOpsiSvg = hasOpsiSvg
-                          ? sanitizeSvgMarkup(q.opsi_svg[oIdx])
-                          : '';
+                      <div className="flex flex-wrap items-baseline justify-between gap-4">
+                        <div className="flex flex-wrap items-baseline gap-3.5">
+                          <span className="t-28 tabular">Soal {idx + 1}</span>
+                          <span className="t-14 muted">
+                            {subtes}, {q.sub_materi || q.subtopic || subtes}
+                          </span>
+                          {q.referensi && (
+                            <span className="t-12 px-2 py-0.5 rounded border border-hairline text-grey">
+                              {q.referensi}
+                            </span>
+                          )}
+                        </div>
 
-                        return (
-                          <div
-                            key={oIdx}
-                            className={`eval-option-row ${hasOpsiSvg ? 'is-svg' : ''} ${
-                              isRightOpt ? 'is-correct' : ''
-                            } ${isUserOpt ? 'is-user' : ''}`}
-                          >
-                            <div className="flex items-center gap-4 min-w-0">
-                              {/* Huruf: diarsir bila ini jawaban pengguna */}
-                              <span className={`eval-letter ${isUserOpt ? 'hatched' : ''}`}>
-                                <span>{OPTION_LETTERS[oIdx]}</span>
-                              </span>
-                              {cleanOpsiSvg ? (
-                                <div
-                                  className="w-24 h-24 max-w-full rounded bg-white p-1 border border-hairline [&>svg]:w-full [&>svg]:h-full"
-                                  dangerouslySetInnerHTML={{ __html: cleanOpsiSvg }}
-                                />
-                              ) : (
-                                <span className="t-14">
-                                  <MathText text={opt} />
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex items-center gap-3 shrink-0 text-[13px] font-semibold">
-                              {isUserOpt && <span>Jawaban Anda</span>}
-                              {isRightOpt && (
-                                <span className="inline-flex items-center gap-1.5">
-                                  <span className="w-3 h-3 bg-current inline-block" />
-                                  Kunci
-                                </span>
-                              )}
-                              {tkpScoreOpt !== null && (
-                                <span className="tabular opacity-70">Poin {tkpScoreOpt}</span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="border-l-2 border-ink pl-4 flex flex-col gap-1.5">
-                      <div className="text-xs font-bold uppercase tracking-wider text-grey">
-                        Pembahasan &amp; Cara Cepat
+                        <div className="text-sm font-semibold tabular">
+                          {isTkp
+                            ? `Poin Anda: ${userAns !== undefined ? tkpPointsEarned : 0} / 5`
+                            : isCorrect
+                            ? 'Benar (+5)'
+                            : userAns === undefined
+                            ? 'Kosong (0)'
+                            : 'Salah (0)'}
+                        </div>
                       </div>
-                      <div className="text-sm leading-relaxed max-w-[66ch] whitespace-pre-line">
-                        <MathText text={q.pembahasan || q.explanation} />
+
+                      <div className="t-17 max-w-[68ch] whitespace-pre-line">
+                        <MathText text={q.question || ''} />
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
+
+                      {cleanSvgSoal && (
+                        <div
+                          className="flex justify-center rounded border border-hairline bg-white p-3 overflow-x-auto max-w-[68ch]"
+                          dangerouslySetInnerHTML={{ __html: cleanSvgSoal }}
+                        />
+                      )}
+
+                      <div
+                        className={
+                          hasOpsiSvg
+                            ? 'grid grid-cols-2 sm:grid-cols-5 gap-2 border-t border-b border-hairline py-3'
+                            : 'border-t border-b border-hairline'
+                        }
+                      >
+                        {safeOptions.map((opt, oIdx) => {
+                          const isRightOpt = oIdx === q.correctIndex;
+                          const isUserOpt = oIdx === userAns;
+                          const tkpScoreOpt =
+                            isTkp && Array.isArray(q.tkpScores) ? q.tkpScores[oIdx] : null;
+                          const cleanOpsiSvg = hasOpsiSvg ? cleanedOpsiSvgs[oIdx] : '';
+
+                          return (
+                            <div
+                              key={oIdx}
+                              className={`eval-option-row ${hasOpsiSvg ? 'is-svg' : ''} ${
+                                isRightOpt ? 'is-correct' : ''
+                              } ${isUserOpt ? 'is-user' : ''}`}
+                            >
+                              <div className="flex items-center gap-4 min-w-0">
+                                {/* Huruf: diarsir bila ini jawaban pengguna */}
+                                <span className={`eval-letter ${isUserOpt ? 'hatched' : ''}`}>
+                                  <span>{OPTION_LETTERS[oIdx]}</span>
+                                </span>
+                                {cleanOpsiSvg ? (
+                                  <div
+                                    className="w-24 h-24 max-w-full rounded bg-white p-1 border border-hairline [&>svg]:w-full [&>svg]:h-full"
+                                    dangerouslySetInnerHTML={{ __html: cleanOpsiSvg }}
+                                  />
+                                ) : (
+                                  <span className="t-14">
+                                    <MathText text={opt} />
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-3 shrink-0 text-[13px] font-semibold">
+                                {isUserOpt && <span>Jawaban Anda</span>}
+                                {isRightOpt && (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-3 h-3 bg-current inline-block" />
+                                    Kunci
+                                  </span>
+                                )}
+                                {tkpScoreOpt !== null && (
+                                  <span className="tabular opacity-70">Poin {tkpScoreOpt}</span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="border-l-2 border-ink pl-4 flex flex-col gap-2">
+  <div className="text-sm font-bold uppercase tracking-wider text-grey">
+    Pembahasan &amp; Cara Cepat
+  </div>
+  <div className="text-lg leading-relaxed max-w-[66ch] whitespace-pre-line">
+    <MathText text={q.pembahasan || q.explanation || ''} />
+  </div>
+</div>
+                    </article>
+                  );
+                })
+              )}
             </div>
           </div>
         </section>
@@ -3312,7 +3554,7 @@ export default function SkdEvaluationView({
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { formatSecondsToMMSS } from '../../utils/dateUtils';
-import { sanitizeSvgMarkup } from '../../services/geminiQuiz';
+import { sanitizeSvgMarkup } from '../../utils/svgUtils';
 import MathText from '../../components/ui/MathText';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E'];
@@ -3329,39 +3571,72 @@ export default function SkdExamMode({
   const [flagged, setFlagged] = useState({});
   const [gridFilter, setGridFilter] = useState('ALL');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
 
-  // Ref supaya submit selalu memakai data terbaru & tidak terpanggil dua kali
   const answersRef = useRef(answers);
-  const elapsedRef = useRef(0);
+  const accumulatedMsRef = useRef(0);
+  const runStartedAtRef = useRef(Date.now());
   const submittedRef = useRef(false);
   const onSubmitRef = useRef(onSubmit);
   answersRef.current = answers;
   onSubmitRef.current = onSubmit;
 
+  const syncElapsed = useCallback(() => {
+    const activeMs =
+      runStartedAtRef.current !== null ? Date.now() - runStartedAtRef.current : 0;
+    const elapsed = Math.floor((accumulatedMsRef.current + activeMs) / 1000);
+    setElapsedSeconds(elapsed);
+    return elapsed;
+  }, []);
+
   const finish = useCallback(() => {
     if (submittedRef.current) return;
     submittedRef.current = true;
-    const elapsed =
-      durationSeconds > 0
-        ? Math.min(elapsedRef.current, durationSeconds)
-        : elapsedRef.current;
-    onSubmitRef.current?.(answersRef.current, elapsed);
-  }, [durationSeconds]);
+    const elapsed = syncElapsed();
+    onSubmitRef.current?.(
+      answersRef.current,
+      durationSeconds > 0 ? Math.min(elapsed, durationSeconds) : elapsed
+    );
+  }, [durationSeconds, syncElapsed]);
 
-  // Timer berbasis jam sistem (tidak melenceng saat tab di background)
+  const togglePause = useCallback(() => {
+    if (!isPaused) {
+      if (runStartedAtRef.current !== null) {
+        accumulatedMsRef.current += Date.now() - runStartedAtRef.current;
+        runStartedAtRef.current = null;
+      }
+      syncElapsed();
+      setIsPaused(true);
+    } else {
+      runStartedAtRef.current = Date.now();
+      setIsPaused(false);
+    }
+  }, [isPaused, syncElapsed]);
+
+  // Timer berbasis timestamp (tanpa drift & berhenti penuh saat dijeda)
   useEffect(() => {
-    const startedAt = Date.now();
+    if (isPaused) return undefined;
+    if (runStartedAtRef.current === null) runStartedAtRef.current = Date.now();
     const id = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      elapsedRef.current = elapsed;
-      setElapsedSeconds(elapsed);
+      const elapsed = syncElapsed();
       if (durationSeconds > 0 && elapsed >= durationSeconds) {
         clearInterval(id);
         finish();
       }
     }, 500);
     return () => clearInterval(id);
-  }, [durationSeconds, finish]);
+  }, [isPaused, durationSeconds, finish, syncElapsed]);
+
+  // Cegah tutup/refresh tab tanpa sengaja
+  useEffect(() => {
+    const onBeforeUnload = (e) => {
+      if (submittedRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -3369,9 +3644,16 @@ export default function SkdExamMode({
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
+      const key = String(e.key).toUpperCase();
+      if (key === 'P') {
+        e.preventDefault();
+        togglePause();
+        return;
+      }
+      if (isPaused) return;
+
       const q = questions[currentIdx];
       if (!q) return;
-      const key = String(e.key).toUpperCase();
       const letterIdx = OPTION_LETTERS.indexOf(key);
       const numIdx = ['1', '2', '3', '4', '5'].indexOf(key);
       const chosen = letterIdx !== -1 ? letterIdx : numIdx;
@@ -3386,7 +3668,7 @@ export default function SkdExamMode({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentIdx, questions]);
+  }, [currentIdx, questions, isPaused, togglePause]);
 
   const filteredIndices = useMemo(() => {
     return questions
@@ -3423,9 +3705,7 @@ export default function SkdExamMode({
       <div className="min-h-screen bg-ground text-ink flex items-center justify-center p-8">
         <div className="flex flex-col items-start gap-4 max-w-md">
           <h1 className="t-28">Soal tidak tersedia</h1>
-          <p className="t-14 muted">
-            Paket ini tidak berisi soal yang bisa dibaca. Coba paket lain atau generate ulang.
-          </p>
+          <p className="t-14 muted">Paket ini tidak berisi soal yang bisa dibaca.</p>
           <button type="button" onClick={onExit} className="btn btn-lime">
             Kembali
           </button>
@@ -3436,254 +3716,290 @@ export default function SkdExamMode({
 
   const options = Array.isArray(currentQ.options) ? currentQ.options : [];
   const secondsLeft = durationSeconds > 0 ? Math.max(0, durationSeconds - elapsedSeconds) : 0;
-  const isUrgent = durationSeconds > 0 && secondsLeft <= 300;
+  const isUrgent = durationSeconds > 0 && secondsLeft <= 300 && !isPaused;
   const currentSubtes = currentQ.subtes || currentQ.category || 'TWK';
   const cleanSvgSoal = sanitizeSvgMarkup(currentQ.svg_soal);
   const hasOpsiSvg = Array.isArray(currentQ.opsi_svg) && currentQ.opsi_svg.length === 5;
 
   return (
     <div className="min-h-screen bg-ground text-ink flex flex-col">
-      {/* HEADER (64px, ground colour, hairline below) */}
-      <header className="sticky top-0 z-20 h-16 bg-ground border-b border-hairline flex items-center">
-        <div className="daun-container flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-20 min-h-16 py-2 bg-ground border-b border-hairline flex items-center">
+        <div className="daun-container flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-4 min-w-0">
             <span className="t-28 shrink-0">{currentSubtes}</span>
             <span className="t-14 truncate">{title}</span>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             {durationSeconds > 0 ? (
               <div
                 className={`px-3.5 py-1.5 rounded inline-flex items-baseline gap-2.5 ${
-                  isUrgent
+                  isPaused
+                    ? 'border-2 border-ink bg-ground text-ink'
+                    : isUrgent
                     ? 'bg-lime text-[#0F1A12] border-2 border-ink'
                     : 'bg-ink text-ground'
                 }`}
               >
                 <span className="t-28 tabular">{formatSecondsToMMSS(secondsLeft)}</span>
-                <span className="t-12">sisa waktu</span>
+                <span className="t-12">{isPaused ? 'dijeda' : 'sisa waktu'}</span>
               </div>
             ) : (
               <div className="px-3.5 py-1.5 rounded border border-hairline inline-flex items-baseline gap-2">
                 <span className="t-28 tabular">{formatSecondsToMMSS(elapsedSeconds)}</span>
-                <span className="t-12 muted">tanpa batas</span>
+                <span className="t-12 muted">{isPaused ? 'dijeda' : 'tanpa batas'}</span>
               </div>
             )}
 
-            <button type="button" onClick={handleManualSubmit} className="btn btn-lime">
-              Selesai dan kirim ({answeredCount}/{questions.length})
+            <button
+              type="button"
+              onClick={togglePause}
+              className="btn btn-outline-ink btn-sm"
+              title="Jeda / lanjut waktu (shortcut: P)"
+            >
+              {isPaused ? 'Lanjut' : 'Jeda waktu'}
+            </button>
+
+            <button type="button" onClick={handleManualSubmit} className="btn btn-lime btn-sm">
+              Selesai ({answeredCount}/{questions.length})
             </button>
           </div>
         </div>
       </header>
 
-      {/* BODY: 8 cols question, 4 cols navigator */}
-      <main className="daun-container py-10 pb-16 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-        {/* QUESTION COLUMN (8 cols) */}
-        <section className="lg:col-span-8 flex flex-col gap-7">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-baseline gap-2.5">
-                <h1 className="t-48 tabular">Soal {currentIdx + 1}</h1>
-                <span className="t-14 muted tabular">dari {questions.length}</span>
+      {isPaused ? (
+        <main className="daun-container flex-1 flex items-center justify-center py-16">
+          <div className="max-w-md w-full border-2 border-ink bg-ground p-8 flex flex-col gap-5 text-center">
+            <h1 className="t-48">Waktu dijeda</h1>
+            <p className="t-14 muted">
+              Soal disembunyikan sementara agar fokus tetap terjaga. Silakan sholat atau istirahat sejenak.
+            </p>
+            <div className="border-t border-b border-hairline py-4 flex justify-around tabular">
+              <div>
+                <div className="t-28">
+                  {formatSecondsToMMSS(durationSeconds > 0 ? secondsLeft : elapsedSeconds)}
+                </div>
+                <div className="t-12 muted">{durationSeconds > 0 ? 'Sisa waktu' : 'Berjalan'}</div>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="t-14 font-semibold">
-                  {currentSubtes}, {currentQ.sub_materi || currentQ.subtopic || currentSubtes}
-                </span>
-                {currentQ.referensi && (
-                  <span className="t-12 px-2.5 py-0.5 rounded border border-hairline text-grey">
-                    {currentQ.referensi}
-                  </span>
-                )}
+              <div>
+                <div className="t-28">
+                  {answeredCount}/{questions.length}
+                </div>
+                <div className="t-12 muted">Terjawab</div>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                setFlagged((prev) => ({ ...prev, [currentIdx]: !prev[currentIdx] }))
-              }
-              className={`btn btn-outline-ink btn-sm ${
-                flagged[currentIdx] ? 'bg-ink text-ground' : ''
-              }`}
-            >
-              <span className="w-3 h-3 border border-current inline-block mark hatched" />
-              <span>{flagged[currentIdx] ? 'Ditandai ragu' : 'Tandai ragu'}</span>
-            </button>
+            <div className="flex flex-col gap-3">
+              <button type="button" onClick={togglePause} className="btn btn-lime w-full">
+                Lanjutkan ujian (P)
+              </button>
+              <button type="button" onClick={handleExit} className="text-link mx-auto">
+                Batalkan dan kembali
+              </button>
+            </div>
           </div>
+        </main>
+      ) : (
+        <main className="daun-container py-10 pb-16 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          <section className="lg:col-span-8 flex flex-col gap-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-baseline gap-2.5">
+                  <h1 className="t-48 tabular">Soal {currentIdx + 1}</h1>
+                  <span className="t-14 muted tabular">dari {questions.length}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="t-14 font-semibold">
+                    {currentSubtes}, {currentQ.sub_materi || currentQ.subtopic || currentSubtes}
+                  </span>
+                  {currentQ.referensi && (
+                    <span className="t-12 px-2.5 py-0.5 rounded border border-hairline text-grey">
+                      {currentQ.referensi}
+                    </span>
+                  )}
+                </div>
+              </div>
 
-          <div className="t-17 max-w-[68ch] whitespace-pre-line">
-            <MathText text={currentQ.question} />
-          </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setFlagged((prev) => ({ ...prev, [currentIdx]: !prev[currentIdx] }))
+                }
+                className={`btn btn-outline-ink btn-sm cpns-flag-btn ${
+                  flagged[currentIdx] ? 'active' : ''
+                }`}
+              >
+                <span className="w-3 h-3 border border-current inline-block mark hatched" />
+                <span>{flagged[currentIdx] ? 'Ditandai ragu' : 'Tandai ragu'}</span>
+              </button>
+            </div>
 
-          {cleanSvgSoal && (
+            <div className="t-17 max-w-[68ch] whitespace-pre-line">
+              <MathText text={currentQ.question} />
+            </div>
+
+            {cleanSvgSoal && (
+              <div
+                className="flex justify-center rounded border border-hairline bg-white p-4 overflow-x-auto max-w-[68ch]"
+                dangerouslySetInnerHTML={{ __html: cleanSvgSoal }}
+              />
+            )}
+
             <div
-              className="flex justify-center rounded border border-hairline bg-white p-4 overflow-x-auto max-w-[68ch]"
-              dangerouslySetInnerHTML={{ __html: cleanSvgSoal }}
-            />
-          )}
+              className={
+                hasOpsiSvg
+                  ? 'grid grid-cols-2 sm:grid-cols-5 gap-3 border-t border-b border-hairline py-4'
+                  : 'border-t border-b border-hairline'
+              }
+              role="radiogroup"
+              aria-label="Pilihan jawaban"
+            >
+              {options.map((opt, oIdx) => {
+                const isSelected = answers[currentIdx] === oIdx;
+                const cleanOpsiSvg = hasOpsiSvg ? sanitizeSvgMarkup(currentQ.opsi_svg[oIdx]) : '';
 
-          {/* OPTION ROWS */}
-          <div
-            className={
-              hasOpsiSvg
-                ? 'grid grid-cols-2 sm:grid-cols-5 gap-3 border-t border-b border-hairline py-4'
-                : 'border-t border-b border-hairline'
-            }
-            role="radiogroup"
-            aria-label="Pilihan jawaban"
-          >
-            {options.map((opt, oIdx) => {
-              const isSelected = answers[currentIdx] === oIdx;
-              const cleanOpsiSvg = hasOpsiSvg
-                ? sanitizeSvgMarkup(currentQ.opsi_svg[oIdx])
-                : '';
+                if (hasOpsiSvg) {
+                  return (
+                    <button
+                      key={oIdx}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setAnswers((prev) => ({ ...prev, [currentIdx]: oIdx }))}
+                      className={`flex flex-col items-center gap-2 p-3 border transition-colors ${
+                        isSelected
+                          ? 'bg-ink text-ground border-ink'
+                          : 'border-hairline hover:border-ink'
+                      }`}
+                    >
+                      <span
+                        className={`cpns-option-letter t-28 ${
+                          isSelected ? '!border-ground !text-ground' : ''
+                        }`}
+                      >
+                        {OPTION_LETTERS[oIdx]}
+                      </span>
+                      {cleanOpsiSvg && (
+                        <div
+                          className="w-24 h-24 max-w-full rounded bg-white p-1.5 border border-hairline [&>svg]:w-full [&>svg]:h-full"
+                          dangerouslySetInnerHTML={{ __html: cleanOpsiSvg }}
+                        />
+                      )}
+                    </button>
+                  );
+                }
 
-              if (hasOpsiSvg) {
                 return (
                   <button
                     key={oIdx}
                     type="button"
+                    role="radio"
+                    aria-checked={isSelected}
                     onClick={() => setAnswers((prev) => ({ ...prev, [currentIdx]: oIdx }))}
-                    className={`flex flex-col items-center gap-2 p-3 border transition-colors ${
-                      isSelected
-                        ? 'bg-ink text-ground border-ink'
-                        : 'border-hairline hover:border-ink'
-                    }`}
+                    className={`cpns-option-row w-full text-left ${isSelected ? 'selected' : ''}`}
                   >
-                    <span
-                      className={`cpns-option-letter t-28 ${
-                        isSelected ? '!border-ground !text-ground' : ''
-                      }`}
-                    >
-                      {OPTION_LETTERS[oIdx]}
+                    <span className="cpns-option-letter t-28">{OPTION_LETTERS[oIdx]}</span>
+                    <span className="t-17">
+                      <MathText text={opt} />
                     </span>
-                    {cleanOpsiSvg && (
-                      <div
-                        className="w-24 h-24 max-w-full rounded bg-white p-1.5 border border-hairline [&>svg]:w-full [&>svg]:h-full"
-                        dangerouslySetInnerHTML={{ __html: cleanOpsiSvg }}
-                      />
-                    )}
                   </button>
                 );
-              }
-
-              return (
-                <div
-                  key={oIdx}
-                  role="radio"
-                  aria-checked={isSelected}
-                  tabIndex={0}
-                  onClick={() => setAnswers((prev) => ({ ...prev, [currentIdx]: oIdx }))}
-                  className={`cpns-option-row ${isSelected ? 'selected' : ''}`}
-                >
-                  <span className="cpns-option-letter t-28">{OPTION_LETTERS[oIdx]}</span>
-                  <span className="t-17">
-                    <MathText text={opt} />
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* BOTTOM NAV */}
-          <div className="flex flex-col gap-5 pt-2">
-            <div className="flex items-center justify-between gap-4">
-              <button
-                type="button"
-                disabled={currentIdx === 0}
-                onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                className="btn btn-outline-ink disabled:opacity-40"
-              >
-                Sebelumnya
-              </button>
-              {currentIdx < questions.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))
-                  }
-                  className="btn btn-outline-ink"
-                >
-                  Selanjutnya
-                </button>
-              ) : (
-                <button type="button" onClick={handleManualSubmit} className="btn btn-lime">
-                  Selesai dan kirim
-                </button>
-              )}
+              })}
             </div>
-            <p className="text-center t-12 muted">
-              Tekan A sampai E untuk menjawab, panah kiri dan kanan untuk pindah soal.
-            </p>
-          </div>
-        </section>
 
-        {/* NAVIGATOR COLUMN */}
-        <aside className="lg:col-span-4 lg:border-l lg:border-hairline lg:pl-8 flex flex-col gap-5">
-          <div className="t-17 tabular font-bold">
-            Navigasi soal, {answeredCount} dari {questions.length} terjawab
-          </div>
-
-          {questions.length > 30 && (
-            <div className="flex items-center gap-5 border-b border-hairline">
-              {['ALL', 'TWK', 'TIU', 'TKP'].map((tab) => (
+            <div className="flex flex-col gap-5 pt-2">
+              <div className="flex items-center justify-between gap-4">
                 <button
-                  key={tab}
                   type="button"
-                  onClick={() => setGridFilter(tab)}
-                  className={`pb-2.5 -mb-[1px] text-sm font-medium border-b-[3px] ${
-                    gridFilter === tab
-                      ? 'border-ink text-ink font-bold'
-                      : 'border-transparent text-grey hover:text-ink'
-                  }`}
+                  disabled={currentIdx === 0}
+                  onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                  className="btn btn-outline-ink disabled:opacity-40"
                 >
-                  {tab === 'ALL' ? 'Semua' : tab}
+                  Sebelumnya
                 </button>
-              ))}
+                {currentIdx < questions.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
+                    className="btn btn-outline-ink"
+                  >
+                    Selanjutnya
+                  </button>
+                ) : (
+                  <button type="button" onClick={handleManualSubmit} className="btn btn-lime">
+                    Selesai dan kirim
+                  </button>
+                )}
+              </div>
+              <p className="text-center t-12 muted">
+                Tekan A–E untuk menjawab, panah kiri/kanan untuk pindah soal, P untuk jeda waktu.
+              </p>
             </div>
-          )}
+          </section>
 
-          <div className="cpns-nav-grid max-h-[380px] overflow-y-auto p-1">
-            {filteredIndices.map(({ idx }) => {
-              const isCurrent = idx === currentIdx;
-              const isAnswered = answers[idx] !== undefined;
-              const isFlagged = flagged[idx];
-              const stateClass = isFlagged ? 'ragu' : isAnswered ? 'dijawab' : 'kosong';
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setCurrentIdx(idx)}
-                  className={`cpns-q-cell ${stateClass} ${isCurrent ? 'current' : ''}`}
-                >
-                  {idx + 1}
-                </button>
-              );
-            })}
-          </div>
+          <aside className="lg:col-span-4 lg:border-l lg:border-hairline lg:pl-8 flex flex-col gap-5">
+            <div className="t-17 tabular font-bold">
+              Navigasi soal, {answeredCount} dari {questions.length} terjawab
+            </div>
 
-          <div className="flex items-center gap-4 pt-1 t-12">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3.5 h-3.5 bg-ink inline-block" />
-              Dijawab
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3.5 h-3.5 mark hatched inline-block" />
-              Ragu
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3.5 h-3.5 border border-grey inline-block" />
-              Kosong
-            </span>
-          </div>
+            {questions.length > 30 && (
+              <div className="flex items-center gap-5 border-b border-hairline">
+                {['ALL', 'TWK', 'TIU', 'TKP'].map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setGridFilter(tab)}
+                    className={`pb-2.5 -mb-[1px] text-sm font-medium border-b-[3px] ${
+                      gridFilter === tab
+                        ? 'border-ink text-ink font-bold'
+                        : 'border-transparent text-grey hover:text-ink'
+                    }`}
+                  >
+                    {tab === 'ALL' ? 'Semua' : tab}
+                  </button>
+                ))}
+              </div>
+            )}
 
-          <button type="button" onClick={handleExit} className="text-link">
-            Batalkan dan kembali
-          </button>
-        </aside>
-      </main>
+            <div className="cpns-nav-grid max-h-[380px] overflow-y-auto p-1">
+              {filteredIndices.map(({ idx }) => {
+                const isCurrent = idx === currentIdx;
+                const isAnswered = answers[idx] !== undefined;
+                const isFlagged = flagged[idx];
+                const stateClass = isFlagged ? 'ragu' : isAnswered ? 'dijawab' : 'kosong';
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setCurrentIdx(idx)}
+                    className={`cpns-q-cell ${stateClass} ${isCurrent ? 'current' : ''}`}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-4 pt-1 t-12">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-3.5 bg-ink inline-block" />
+                Dijawab
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-3.5 mark hatched inline-block" />
+                Ragu
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-3.5 border border-grey inline-block" />
+                Kosong
+              </span>
+            </div>
+
+            <button type="button" onClick={handleExit} className="text-link">
+              Batalkan dan kembali
+            </button>
+          </aside>
+        </main>
+      )}
     </div>
   );
 }
@@ -4603,8 +4919,16 @@ export default function DailyHero({
 === src\features\dashboard\DashboardView.jsx ===
 
 import React, { useMemo } from 'react';
-import { db } from '../../db/database';
-import { getDaysRemaining, formatTargetDate } from '../../utils/dateUtils';
+import { db, recordStreakActivity } from '../../db/database';
+import {
+  getDaysRemaining,
+  formatTargetDate,
+  toDateKey,
+  addDaysToKey,
+  formatShortDateId,
+  isoToDateKey,
+} from '../../utils/dateUtils';
+import { computeStreakStatus } from '../../utils/streakUtils';
 import { SKD_RULES } from '../cpns-quiz/skdCurriculum';
 import DailyHero from './DailyHero';
 
@@ -4627,33 +4951,47 @@ const STAGE_LABEL = {
 export default function DashboardView({
   targets,
   streak,
+  activityLog = {},
   qaTopics = [],
+  qaLogs = [],
   jobs = [],
   quizHistory = [],
   pdfBooks = [],
+  pdfNotes = [],
   onNavigate,
   onStartDailyQuiz,
   onTriggerFocus,
   onQuickAddJob,
   onOpenBook,
 }) {
+  const todayKey = toDateKey();
+  const streakStatus = useMemo(
+    () => computeStreakStatus(streak, todayKey),
+    [streak, todayKey]
+  );
+
   const daysLeft = getDaysRemaining(targets?.cpnsDate);
   const displayDays = daysLeft !== null ? Math.max(0, daysLeft) : 46;
   const totalWindow = 118;
-  const currentDayNum = Math.max(1, Math.min(totalWindow, totalWindow - displayDays));
+  const todayIdx =
+    daysLeft !== null && displayDays < totalWindow
+      ? totalWindow - 1 - displayDays
+      : Math.min(totalWindow - 1, 59);
+  const currentDayNum = todayIdx + 1;
 
   const qaDaysLeft = getDaysRemaining(targets?.qaDate);
   const completedQa = qaTopics.filter((t) => t.completed).length;
   const totalQa = qaTopics.length || 17;
 
-  // Latest tryout / quiz from Dexie quizHistory
+  // Pisahkan Try Out penuh dari latihan subtes agar perbandingan PG 65/80/166 akurat
   const tryouts = useMemo(
     () => quizHistory.filter((h) => h.mode === 'tryout' || h.maxScore === 550),
     [quizHistory]
   );
-  const latestTryout = tryouts[0] || quizHistory[0] || null;
+  const latestTryout = tryouts[0] || null;
+  const latestAnyQuiz = quizHistory[0] || null;
 
-  // Subtest scores (fallback to 0 if no history yet)
+  // Subtest scores (fallback to 0 if no full tryout yet)
   const twkScore = latestTryout ? latestTryout.twkScore || 0 : 0;
   const tiuScore = latestTryout ? latestTryout.tiuScore || 0 : 0;
   const tkpScore = latestTryout ? latestTryout.tkpScore || 0 : 0;
@@ -4665,7 +5003,7 @@ export default function DashboardView({
   // Weakest subtest message for Hero Right
   const weakestMessage = useMemo(() => {
     if (!latestTryout) {
-      return 'Belum ada riwayat Try Out. Mulai latihan 10 soal atau Try Out 110 soal untuk memetakan skor Anda.';
+      return 'Belum ada riwayat Try Out Akbar. Mulai latihan 10 soal atau Try Out 110 soal untuk memetakan skor Anda.';
     }
     const deficits = [
       { name: 'TKP', diff: tkpDiff },
@@ -4681,39 +5019,100 @@ export default function DashboardView({
     return `${worst.name} masih kurang ${Math.abs(worst.diff)} poin dari batas lolos. Itu yang perlu dikejar.`;
   }, [latestTryout, twkDiff, tiuDiff, tkpDiff]);
 
-  // Ribbon 118 cells
-  const ribbonCells = useMemo(() => {
-    const cells = [];
-    for (let i = 0; i < totalWindow; i++) {
-      if (i === currentDayNum - 1) {
-        cells.push({ type: 'today', key: i });
-      } else if (i === totalWindow - 1) {
-        cells.push({ type: 'finish', key: i });
-      } else if (i < currentDayNum - 1) {
-        // Subtle deterministic pattern weighted by streak
-        const hasStreak = (streak?.count || 0) > 0;
-        const step = hasStreak ? ((i * 7 + 3) % 5) : (i % 6 === 0 ? 1 : 0);
-        cells.push({ type: `s${step}`, key: i });
-      } else {
-        cells.push({ type: 'future', key: i });
-      }
-    }
-    return cells;
-  }, [currentDayNum, streak?.count]);
+  // Peta aktivitas asli per tanggal (bukan dummy)
+  const activityByDate = useMemo(() => {
+    const map = {};
+    const add = (key, field, n = 1) => {
+      if (!key) return;
+      if (!map[key]) map[key] = { quiz: 0, qa: 0, focus: 0, total: 0 };
+      map[key][field] += n;
+      map[key].total += n;
+    };
+    Object.entries(activityLog || {}).forEach(([k, v]) => {
+      if ((v?.focus || 0) > 0) add(k, 'focus', v.focus);
+      else if ((v?.sessions || 0) > 0 && !v?.quiz && !v?.qa) add(k, 'focus', v.sessions);
+    });
+    quizHistory.forEach((h) => add(isoToDateKey(h.createdAt), 'quiz', 1));
+    qaLogs.forEach((l) => add(isoToDateKey(l.createdAt), 'qa', 1));
+    pdfNotes.forEach((n) => add(isoToDateKey(n.createdAt), 'focus', 1));
+    return map;
+  }, [activityLog, quizHistory, qaLogs, pdfNotes]);
 
-  // Tryout bars positioned across the ribbon
+  const frozenSet = useMemo(
+    () => new Set([...(streak?.frozenDates || []), ...streakStatus.pendingFrozenDates]),
+    [streak?.frozenDates, streakStatus.pendingFrozenDates]
+  );
+
+  // Ribbon 118 sel dengan tanggal asli + penanda tiap 5/10 hari + hari ini
+  const ribbonCells = useMemo(() => {
+    const hasRealFinish = daysLeft !== null && displayDays < totalWindow;
+    return Array.from({ length: totalWindow }, (_, i) => {
+      const dateKey = addDaysToKey(todayKey, i - todayIdx);
+      const shortDate = formatShortDateId(dateKey);
+      const isToday = i === todayIdx;
+      const isFinish = hasRealFinish && i === totalWindow - 1;
+      const isFuture = i > todayIdx;
+      const info = activityByDate[dateKey];
+      const isFrozen = !isFuture && !isToday && frozenSet.has(dateKey);
+      const total = info?.total || 0;
+
+      let type = 's0';
+      if (isToday && isFinish) type = 'today finish';
+      else if (isToday) type = 'today';
+      else if (isFinish) type = 'finish';
+      else if (isFuture) type = 'future';
+      else if (isFrozen && total === 0) type = 'frozen';
+      else if (total > 0) type = `s${Math.min(4, total)}`;
+
+      const dayNum = i + 1;
+      const isMajor = dayNum === 1 || dayNum % 10 === 0;
+      const isMinor = !isMajor && dayNum % 5 === 0;
+      const showMajorLabel =
+        isMajor && !isToday && Math.abs(i - todayIdx) > 6 && !(hasRealFinish && totalWindow - 1 - i < 5);
+
+      const tooltip = isToday
+        ? `Hari ini (${shortDate}) — ${total} aktivitas`
+        : isFrozen
+        ? `${shortDate} — Streak dibekukan (freeze)`
+        : isFinish
+        ? `Target SKD (${shortDate})`
+        : isFuture
+        ? `${shortDate}`
+        : `${shortDate} — ${total} aktivitas (${info?.quiz || 0} kuis/TO, ${info?.qa || 0} QA)`;
+
+      return {
+        key: i,
+        dateKey,
+        shortDate,
+        dayNum,
+        type,
+        isToday,
+        isMajor,
+        isMinor,
+        showMajorLabel,
+        tooltip,
+      };
+    });
+  }, [daysLeft, displayDays, todayIdx, todayKey, activityByDate, frozenSet]);
+
+  // Tryout bars dengan jarak lega untuk label tanggal di bawahnya
   const tryoutBars = useMemo(() => {
     const list = [...tryouts].slice(0, 8).reverse();
     return list.map((item, idx) => {
       const pct = Math.min(100, Math.max(10, Math.round((item.totalScore / 550) * 100)));
       const heightPx = Math.round((pct / 100) * 110);
-      const leftPct = 14 + idx * 7;
+      const leftPct = 10 + idx * 11;
       const isLast = idx === list.length - 1;
       const passed = item.totalScore >= 311;
       const barClass = !passed ? 'hatched' : isLast ? 'solid' : 'mid';
       return {
         id: item.id,
+        title: item.title,
         score: item.totalScore,
+        twkScore: item.twkScore || 0,
+        tiuScore: item.tiuScore || 0,
+        tkpScore: item.tkpScore || 0,
+        dateLabel: formatShortDateId(item.createdAt),
         heightPx,
         leftPct,
         barClass,
@@ -4724,15 +5123,22 @@ export default function DashboardView({
   // Katalon 36 segments
   const katalonFilledCount = Math.round((completedQa / Math.max(1, totalQa)) * 36);
 
-  // Today's interactive checklist from QA topics
-  const checklistTopics = qaTopics.slice(0, 6);
-  const checklistDone = checklistTopics.filter((t) => t.completed).length;
+  // Tampilkan 6 topik QA yang belum selesai lebih dulu
+  const checklistTopics = useMemo(() => {
+    const pending = qaTopics.filter((t) => !t.completed);
+    return (pending.length > 0 ? pending : qaTopics).slice(0, 6);
+  }, [qaTopics]);
+  const checklistDone = completedQa;
 
   const handleToggleChecklistTopic = async (topic) => {
+    const nextCompleted = !topic.completed;
     await db.qaTopics.update(topic.id, {
-      completed: !topic.completed,
+      completed: nextCompleted,
       updatedAt: new Date().toISOString(),
     });
+    if (nextCompleted) {
+      await recordStreakActivity({ source: 'qa' });
+    }
   };
 
   // Job Pipeline stats
@@ -4760,7 +5166,7 @@ export default function DashboardView({
 
   const recentJobs = jobs.slice(0, 5);
 
-  // Latest book & quiz
+  // Latest book
   const latestBook = [...pdfBooks].sort(
     (a, b) => new Date(b.lastReadAt || b.createdAt) - new Date(a.lastReadAt || a.createdAt)
   )[0];
@@ -4769,59 +5175,108 @@ export default function DashboardView({
       ? Math.round(((latestBook.currentPage || 1) / latestBook.totalPages) * 100)
       : 0;
 
+  const hasSubtesDeficit = [twkDiff, tiuDiff, tkpDiff].some((d) => d < 0);
+
   return (
     <>
       {/* HERO BAND */}
       <DailyHero
-      daysLeft={displayDays}
-      dayNum={currentDayNum}
-      totalDays={totalWindow}
-      title={targets?.cpnsTitle || 'SKD CPNS'}
-      dateLabel={formatTargetDate(targets?.cpnsDate)}
-      message={weakestMessage}
-      anchor={targets?.focusAnchor}
-      onStartQuiz={onStartDailyQuiz}
-      onFocus={onTriggerFocus}
-       />
-       
+        daysLeft={displayDays}
+        dayNum={currentDayNum}
+        totalDays={totalWindow}
+        title={targets?.cpnsTitle || 'SKD CPNS'}
+        dateLabel={formatTargetDate(targets?.cpnsDate)}
+        message={weakestMessage}
+        anchor={targets?.focusAnchor}
+        onStartQuiz={onStartDailyQuiz}
+        onFocus={onTriggerFocus}
+      />
+
       {/* MAIN CONTENT ON GROUND */}
       <main className="daun-container py-14 pb-20 flex flex-col gap-14">
         {/* LINTASAN RIBBON + KATALON TRACK */}
         <section className="ribbon-block">
-          <div className="flex flex-col gap-2.5 w-full">
-            <div className="tryout-band">
-              <div className="threshold-line" />
-              <span className="threshold-label">Batas lolos 311</span>
+          <div className="ribbon-scroll">
+            <div className="ribbon-inner flex flex-col gap-2.5 w-full">
+              <div className="tryout-band has-dates">
+                <div className="threshold-line" />
+                <span className="threshold-label">Batas lolos 311</span>
 
-              {tryoutBars.length === 0 ? (
-                <span className="t-12 muted absolute left-0 bottom-2">
-                  Belum ada batang skor Try Out Akbar — kerjakan Simulasi 110 soal di tab Kuis CPNS.
-                </span>
-              ) : (
-                tryoutBars.map((bar) => (
+                {tryoutBars.length === 0 ? (
+                  <span className="t-12 muted absolute left-0 bottom-2">
+                    Belum ada batang skor Try Out Akbar — kerjakan Simulasi 110 soal di tab Kuis CPNS.
+                  </span>
+                ) : (
+                  tryoutBars.map((bar) => (
+                    <div
+                      key={bar.id}
+                      className={`tryout-bar ${bar.barClass}`}
+                      style={{ left: `${bar.leftPct}%`, height: `${bar.heightPx}px` }}
+                      title={`${bar.title} (${bar.dateLabel}) — TWK ${bar.twkScore}, TIU ${bar.tiuScore}, TKP ${bar.tkpScore} | Total ${bar.score}/550`}
+                    >
+                      <span className="tryout-val">{bar.score}</span>
+                      <span className="tryout-date">{bar.dateLabel}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="ribbon-grid" aria-label="Lintasan persiapan CPNS">
+                {ribbonCells.map((cell) => (
                   <div
-                    key={bar.id}
-                    className={`tryout-bar ${bar.barClass}`}
-                    style={{ left: `${bar.leftPct}%`, height: `${bar.heightPx}px` }}
-                  >
-                    <span className="tryout-val">{bar.score}</span>
+                    key={cell.key}
+                    className={`day-cell ${cell.type}`}
+                    title={cell.tooltip}
+                  />
+                ))}
+              </div>
+
+              {/* Ruler penanda tiap 5 / 10 hari + penanda khusus Hari Ini */}
+              <div className="ribbon-ruler" aria-hidden="true">
+                {ribbonCells.map((cell) => (
+                  <div key={cell.key} className="ruler-slot">
+                    {(cell.isMajor || cell.isMinor || cell.isToday) && (
+                      <span
+                        className={`ruler-tick ${
+                          cell.isToday ? 'today' : cell.isMajor ? 'major' : 'minor'
+                        }`}
+                      />
+                    )}
+                    {cell.isToday && (
+                      <span className="ruler-label today">
+                        Hari ini · {cell.shortDate}
+                      </span>
+                    )}
+                    {cell.showMajorLabel && (
+                      <span className="ruler-label">{cell.shortDate}</span>
+                    )}
                   </div>
-                ))
-              )}
+                ))}
+              </div>
             </div>
+          </div>
 
-            <div className="ribbon-grid" aria-label="Lintasan persiapan CPNS">
-              {ribbonCells.map((cell) => (
-                <div key={cell.key} className={`day-cell ${cell.type}`} />
-              ))}
-            </div>
-
-            <div className="flex items-baseline justify-between gap-4">
-              <span className="t-12 muted tabular">
-                Streak {streak?.count || 0} hari · Total sesi fokus:{' '}
-                {streak?.totalFocusSessions || 0}. Batang = skor total try out.
+          <div className="flex flex-wrap items-baseline justify-between gap-4 mt-1">
+            <span className="t-12 muted tabular">
+              Streak <strong>{streakStatus.count} hari</strong>
+              {streakStatus.status === 'frozen'
+                ? ` (Freeze ${streakStatus.freezeUsed}/3 hari · sisa ${streakStatus.freezeRemaining})`
+                : streakStatus.status === 'broken'
+                ? ' (Streak sempat terputus — mulai lagi hari ini)'
+                : ` (Kuota freeze: ${streakStatus.freezeRemaining}/3 hari berturut-turut)`}
+              {' · '}Total sesi fokus: {streak?.totalFocusSessions || 0}.
+            </span>
+            <div className="flex flex-wrap items-center gap-4 t-12 muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 bg-ink inline-block rounded-[2px]" /> Aktif
               </span>
-              <span className="t-12 font-bold tabular">SKD</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 day-cell-legend-frozen inline-block rounded-[2px]" /> Freeze
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 bg-lime border border-ink inline-block rounded-[2px]" /> Hari ini
+              </span>
+              <span className="font-bold text-ink tabular">SKD</span>
             </div>
           </div>
 
@@ -4862,7 +5317,7 @@ export default function DashboardView({
             <div className="flex items-baseline justify-between gap-4">
               <h2 className="t-28">Hari ini</h2>
               <span className="t-14 muted tabular">
-                {checklistDone} dari {checklistTopics.length} selesai
+                {checklistDone} dari {totalQa} selesai
               </span>
             </div>
 
@@ -4915,8 +5370,8 @@ export default function DashboardView({
             <h2 className="t-28">
               {!latestTryout
                 ? 'Ringkasan skor subtes SKD'
-                : tkpDiff < 0
-                ? 'TKP perlu dikejar ke batas lolos'
+                : hasSubtesDeficit
+                ? 'Ada subtes yang perlu dikejar'
                 : 'Progres skor subtes terakhir'}
             </h2>
 
@@ -5182,9 +5637,9 @@ export default function DashboardView({
           <div className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-4">
               <span className="t-14 tabular">
-                {latestTryout
-                  ? `${latestTryout.title}: ${latestTryout.totalScore} dari ${latestTryout.maxScore}`
-                  : 'Belum ada riwayat Try Out selesai'}
+                {latestAnyQuiz
+                  ? `${latestAnyQuiz.title}: ${latestAnyQuiz.totalScore} dari ${latestAnyQuiz.maxScore}`
+                  : 'Belum ada riwayat kuis atau Try Out selesai'}
               </span>
               <button
                 type="button"
@@ -5200,7 +5655,6 @@ export default function DashboardView({
     </>
   );
 }
-
 
 === src\features\dashboard\TryoutTrendCard.jsx ===
 
@@ -7948,6 +8402,108 @@ html.dark .cpns-tabbar-inner {
 
 .eval-option-row.is-svg > div:first-child { flex-direction: column; }
 
+/* Koreksi posisi garis batas 311: (311 / 550) * 110px = 62.2px */
+.threshold-line { bottom: 62px; }
+.threshold-label { bottom: 67px; }
+
+/* Scroll horizontal di layar HP agar 118 sel tidak terhimpit */
+.ribbon-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.ribbon-inner {
+  min-width: 720px;
+}
+
+/* Ruang tanggal di bawah batang Try Out */
+.tryout-band.has-dates {
+  margin-bottom: 24px;
+}
+.tryout-date {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--grey);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Sel freeze (streak dibekukan) */
+.day-cell.frozen,
+.day-cell-legend-frozen {
+  background-color: var(--ground);
+  border: 1.5px dashed var(--ink);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 3px,
+    var(--step-2) 3px,
+    var(--step-2) 5px
+  );
+}
+.day-cell.today.finish {
+  height: 36px;
+  background: var(--lime);
+  border: 2.5px solid var(--ink);
+}
+
+/* Ruler penanda 5 / 10 hari & hari ini */
+.ribbon-ruler {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(118, minmax(0, 1fr));
+  gap: 2.5px;
+  height: 28px;
+  width: 100%;
+}
+.ruler-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ruler-tick {
+  width: 1px;
+  background: var(--grey);
+}
+.ruler-tick.minor { height: 4px; opacity: 0.6; }
+.ruler-tick.major { height: 8px; background: var(--ink); }
+.ruler-tick.today { height: 9px; width: 2px; background: var(--ink); }
+.ruler-label {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--grey);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ruler-label.today {
+  font-weight: 700;
+  background: var(--lime);
+  color: #0F1A12;
+  padding: 1px 5px;
+  border-radius: 3px;
+  top: 9px;
+  z-index: 2;
+}
+
+/* Fix specificity tombol "Tandai ragu" di SkdExamMode */
+.cpns-flag-btn.active {
+  background: var(--ink);
+  color: var(--ground);
+  border-color: var(--ink);
+}
+.cpns-flag-btn.active:hover {
+  background: var(--ink);
+  opacity: 0.9;
+}
+
 === src\main.jsx ===
 
 import React from 'react';
@@ -7966,6 +8522,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 
 import { GoogleGenAI, Type } from '@google/genai';
 import { SKD_CURRICULUM, CPNS_MENTORS } from '../features/cpns-quiz/skdCurriculum';
+import { sanitizeSvgMarkup } from '../utils/svgUtils';
+
+export { sanitizeSvgMarkup };
 
 const MODEL_CANDIDATES = [
   'gemini-3.5-flash-lite',
@@ -8067,33 +8626,6 @@ const BATCH_RESPONSE_SCHEMA = {
   required: ['questions'],
 };
 
-export function sanitizeSvgMarkup(svgStr, fallbackViewBox = '') {
-  if (!svgStr || typeof svgStr !== 'string') return '';
-  const trimmed = svgStr.trim();
-  if (!/<svg[\s>]/i.test(trimmed) || !/<\/svg>/i.test(trimmed)) return '';
-
-  return trimmed
-    .replace(/<(script|foreignObject|iframe|object|embed)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|foreignObject|iframe|object|embed|image|link|meta)\b[^>]*\/?>/gi, '')
-    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s(?:xlink:)?href\s*=\s*(?:"(?!#)[^"]*"|'(?!#)[^']*'|(?!#)[^\s>]+)/gi, '')
-    .replace(/javascript\s*:/gi, '')
-    .replace(/@import\b[^;]*/gi, '')
-    .replace(/<svg([^>]*?)>/i, (m, attrs) => {
-      let nextAttrs = attrs.replace(
-        /\s(width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
-        ''
-      );
-      if (!/\bxmlns\s*=/i.test(nextAttrs)) {
-        nextAttrs += ' xmlns="http://www.w3.org/2000/svg"';
-      }
-      if (fallbackViewBox && !/\bviewBox\s*=/i.test(nextAttrs)) {
-        nextAttrs += ` viewBox="${fallbackViewBox}"`;
-      }
-      return `<svg${nextAttrs}>`;
-    });
-}
-
 function fixCorruptedLatex(value) {
   if (typeof value !== 'string' || !value.includes('$')) return value;
   return value.replace(/\$([^$]+)\$/g, (match, inner) => {
@@ -8183,6 +8715,37 @@ function delay(ms, signal) {
   });
 }
 
+function withTimeout(promise, ms, label = 'Permintaan Gemini') {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${label} timeout setelah ${Math.round(ms / 1000)} detik.`)),
+      ms
+    );
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+function safeExtractJson(rawText) {
+  if (typeof rawText !== 'string') {
+    throw new SyntaxError('Respons bukan teks.');
+  }
+  let cleaned = rawText.trim();
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  }
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new SyntaxError('JSON tidak valid dari respons Gemini.');
+  }
+}
+
 function shouldRetryError(err) {
   const status = Number(err?.status || err?.code || 0);
   if ([400, 401, 403].includes(status)) return false;
@@ -8200,6 +8763,7 @@ function shouldRetryError(err) {
 
   return (
     err instanceof SyntaxError ||
+    errMsg.includes('TIMEOUT') ||
     errMsg.includes('503') ||
     errMsg.includes('429') ||
     errMsg.includes('404') ||
@@ -8264,7 +8828,7 @@ REFERENSI MATERI RESMI TKP (Tujuan: menilai penguasaan pengetahuan dan kemampuan
 5) Profesionalisme: menampilkan keahlian, akuntabilitas, integritas, manajemen prioritas, dan komitmen penuh terhadap tugas & organisasi.
 6) Anti Radikalisme: bersikap bijak, menolak kekerasan dan pemaksaan kehendak atas keyakinan pribadi (agama, politik, aliran), serta menghormati perbedaan ideologi yang tidak bertentangan dengan Pancasila/NKRI.
 
-KALIBRASI GAYA MENTOR TKP (Fandi AP, Privat Al Faiz, Viracun):
+KALIBRASI MATERI/GAYA MENTOR TKP (Fandi AP, Privat Al Faiz, Viracun):
 - Buat dilema situasional dunia kerja ASN yang realistis (kelima opsi terdengar sopan/masuk akal, hindari opsi yang terlalu kasar atau jelas-jelas jahat).
 - Gunakan gradasi perilaku yang jelas:
   - Poin 5: solutif + tuntas + proaktif/kolaboratif + sesuai SOP/etika.
@@ -8305,10 +8869,10 @@ function buildSubtesPrompt({
   } else if (subtes === 'TIU') {
     const svgSpecs = `
 - Aturan SVG untuk SETIAP soal Kemampuan Figural:
-  - WAJIB isi "svg_soal" dengan string SVG valid ber-atribut xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" dan penutup </svg>.
+  - WAJIB isi "svg_soal" dengan string SVG valid ber-atribut xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 320 120" dan penutup </svg>.
   - Untuk Serial/Analogi: gambar 3-4 panel persegi sejajar rapi dengan garis tepi tipis dan panel terakhir berisi tanda "?". Untuk Matriks: gambar grid 3x3 rapi dan pusatkan di viewBox="0 0 320 120" dengan satu sel berisi "?".
   - Gunakan hanya bentuk geometris jelas (circle, rect, polygon, line, path) dengan palet kontras (#1B4D3E, #802913, #191D18, #E5E7EB, none). Jangan gunakan <image>, <script>, <use>, href, atau atribut event on*.
-  - WAJIB isi "opsi_svg" dengan tepat 5 string SVG valid ber-atribut xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" (1 panel per opsi A-E) dan isi "options" dengan ["Gambar A", "Gambar B", "Gambar C", "Gambar D", "Gambar E"].
+  - WAJIB isi "opsi_svg" dengan tepat 5 string SVG valid ber-atribut xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 80 80" (1 panel per opsi A-E) dan isi "options" dengan ["Gambar A", "Gambar B", "Gambar C", "Gambar D", "Gambar E"].
   - Pastikan di "coretan_verifikasi" kamu mendeskripsikan aturan rotasi/jumlah sisi/arsiran tiap opsi sehingga tepat 1 opsi benar dan 4 opsi pengecoh berbeda secara jelas.`;
 
     if (figuralOnly) {
@@ -8370,6 +8934,7 @@ async function generateBatch({
   });
   const modelOrder = getModelOrder(subtes);
   const temperature = subtes === 'TIU' ? 0.35 : 0.7;
+  const timeoutMs = figuralOnly ? 60000 : 45000;
   const maxRounds = 2;
   let lastError = null;
 
@@ -8379,22 +8944,38 @@ async function generateBatch({
         throw new Error('Proses pembuatan soal dibatalkan.');
       }
       try {
-        const response = await ai.models.generateContent({
-          model: modelName,
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: BATCH_RESPONSE_SCHEMA,
-            temperature,
-          },
-        });
+        const response = await withTimeout(
+          ai.models.generateContent({
+            model: modelName,
+            contents: prompt,
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: BATCH_RESPONSE_SCHEMA,
+              temperature,
+              maxOutputTokens: 8192,
+            },
+          }),
+          timeoutMs,
+          `Model ${modelName}`
+        );
 
-        const rawText = response.text;
-        if (!rawText) {
-          throw new Error(`Respons kosong dari ${modelName} pada batch ${subtes}.`);
+        if (signal?.aborted) {
+          throw new Error('Proses pembuatan soal dibatalkan.');
         }
 
-        const parsed = JSON.parse(rawText);
+        const finishReason = response?.candidates?.[0]?.finishReason;
+        if (finishReason === 'SAFETY') {
+          throw new Error(`Respons diblokir filter keamanan pada ${modelName}.`);
+        }
+
+        const rawText = response?.text;
+        if (!rawText) {
+          throw new Error(
+            `Respons kosong dari ${modelName} pada batch ${subtes} (${finishReason || 'unknown'}).`
+          );
+        }
+
+        const parsed = safeExtractJson(rawText);
         if (!Array.isArray(parsed?.questions) || parsed.questions.length === 0) {
           throw new Error(`Format soal ${subtes} tidak sesuai schema.`);
         }
@@ -8404,6 +8985,7 @@ async function generateBatch({
           const q = parsed.questions[idx];
           if (!q || typeof q.question !== 'string' || !q.question.trim()) continue;
           if (!Array.isArray(q.options) || q.options.length !== 5) continue;
+          if (q.options.some((opt) => typeof opt !== 'string' || !opt.trim())) continue;
 
           const normalizedSubtes = ['TWK', 'TIU', 'TKP'].includes(q.subtes) ? q.subtes : subtes;
           const cleanedOptions = q.options.slice(0, 5).map(cleanOptionText);
@@ -8476,6 +9058,9 @@ async function generateBatch({
         return normalizedItems.slice(0, count);
       } catch (err) {
         lastError = err;
+        if (signal?.aborted) {
+          throw new Error('Proses pembuatan soal dibatalkan.');
+        }
         if (!shouldRetryError(err)) {
           throw err;
         }
@@ -8483,7 +9068,7 @@ async function generateBatch({
     }
 
     if (round < maxRounds) {
-      const backoffMs = 2500 * round + Math.floor(Math.random() * 1000);
+      const backoffMs = 2000 * round + Math.floor(Math.random() * 800);
       await delay(backoffMs, signal);
     }
   }
@@ -8510,25 +9095,33 @@ async function fetchBatchWithTopUp({
 
   for (let attempt = 0; attempt < 2 && collected.length < count; attempt++) {
     const needed = count - collected.length;
-    const batch = await generateBatch({
-      ai,
-      subtes,
-      subMateri,
-      count: needed,
-      includeFigural: includeFigural && attempt === 0,
-      figuralOnly,
-      avoidTopics: localAvoid,
-      signal,
-    });
+    try {
+      const batch = await generateBatch({
+        ai,
+        subtes,
+        subMateri,
+        count: needed,
+        includeFigural: includeFigural && attempt === 0,
+        figuralOnly,
+        avoidTopics: localAvoid,
+        signal,
+      });
 
-    for (const item of batch) {
-      if (collected.length >= count) break;
-      collected.push(item);
-      localAvoid.push(summarizeQuestionStem(item.question));
+      for (const item of batch) {
+        if (collected.length >= count) break;
+        collected.push(item);
+        localAvoid.push(summarizeQuestionStem(item.question));
+      }
+    } catch (err) {
+      // Pertahankan soal valid yang sudah terkumpul bila top-up gagal
+      if (collected.length > 0 && !signal?.aborted) {
+        break;
+      }
+      throw err;
     }
 
     if (collected.length < count && attempt === 0) {
-      await delay(800, signal);
+      await delay(600, signal);
     }
   }
 
@@ -8545,6 +9138,45 @@ function validateApiKey(apiKey) {
   return trimmed;
 }
 
+function buildDrillPlan({ subtes, subMateri, total }) {
+  const subMateriLower = (subMateri || '').toLowerCase();
+  const isFiguralOnly =
+    subtes === 'TIU' &&
+    subMateri !== 'ALL' &&
+    subMateriLower.includes('figural') &&
+    !subMateriLower.includes('verbal') &&
+    !subMateriLower.includes('numerik');
+  const isTiuMixed = subtes === 'TIU' && subMateri === 'ALL';
+
+  const plan = [];
+  const pushChunks = (count, chunkSize, opts) => {
+    let rem = count;
+    while (rem > 0) {
+      const c = Math.min(chunkSize, rem);
+      plan.push({ count: c, ...opts });
+      rem -= c;
+    }
+  };
+
+  if (isFiguralOnly) {
+    pushChunks(total, 2, { subtes, subMateri, figuralOnly: true, includeFigural: true });
+  } else if (isTiuMixed && total >= 5) {
+    const figuralCount = Math.max(1, Math.min(6, Math.round(total * 0.2)));
+    const nonFiguralCount = total - figuralCount;
+    pushChunks(nonFiguralCount, 5, { subtes, subMateri, figuralOnly: false, includeFigural: false });
+    pushChunks(figuralCount, 2, {
+      subtes,
+      subMateri: 'Kemampuan Figural: Serial, Analogi, dan Penalaran Matriks',
+      figuralOnly: true,
+      includeFigural: true,
+    });
+  } else {
+    pushChunks(total, 5, { subtes, subMateri, figuralOnly: false, includeFigural: false });
+  }
+
+  return plan;
+}
+
 export async function generateSubtesDrill({
   apiKey,
   subtes = 'TWK',
@@ -8556,82 +9188,70 @@ export async function generateSubtesDrill({
   const safeKey = validateApiKey(apiKey);
   const ai = new GoogleGenAI({ apiKey: safeKey });
   const safeCount = Math.max(1, Number(count) || 10);
-
-  const subMateriLower = (subMateri || '').toLowerCase();
-  const isFiguralOnly =
-    subtes === 'TIU' &&
-    subMateri !== 'ALL' &&
-    subMateriLower.includes('figural') &&
-    !subMateriLower.includes('verbal') &&
-    !subMateriLower.includes('numerik');
-  const isFiguralMixed = subtes === 'TIU' && subMateri === 'ALL';
-
-  if (safeCount <= 10) {
-    onProgress?.({
-      stageLabel: `Menyusun ${safeCount} soal ${subtes} sesuai ketentuan SKD...`,
-      generatedCount: 0,
-      totalCount: safeCount,
-    });
-    const questions = await fetchBatchWithTopUp({
-      ai,
-      subtes,
-      subMateri,
-      count: safeCount,
-      includeFigural: isFiguralMixed,
-      figuralOnly: isFiguralOnly,
-      signal,
-    });
-    onProgress?.({
-      stageLabel: 'Selesai menyusun soal!',
-      generatedCount: questions.length,
-      totalCount: safeCount,
-    });
-    return {
-      title: `Latihan ${subtes}${subMateri !== 'ALL' ? ` — ${subMateri}` : ''} (${questions.length} Soal)`,
-      questions,
-    };
-  }
-
-  // Pecah menjadi batch max 10 soal agar respons cepat dan minim error 503
-  const batchSizes = [];
-  let remaining = safeCount;
-  while (remaining > 0) {
-    const chunk = Math.min(10, remaining);
-    batchSizes.push(chunk);
-    remaining -= chunk;
-  }
-
+  const plan = buildDrillPlan({ subtes, subMateri, total: safeCount });
   const allQuestions = [];
-  for (let i = 0; i < batchSizes.length; i++) {
-    if (i > 0) {
-      await delay(1000, signal);
+
+  try {
+    for (let i = 0; i < plan.length; i++) {
+      if (signal?.aborted) {
+        throw new Error('Proses pembuatan soal dibatalkan.');
+      }
+      if (i > 0) {
+        await delay(500, signal);
+      }
+
+      const step = plan[i];
+      const batchStartPct = Math.round((allQuestions.length / safeCount) * 100);
+      const batchEndPct = Math.min(
+        99,
+        Math.round(((allQuestions.length + step.count) / safeCount) * 100)
+      );
+
+      onProgress?.({
+        stageLabel: step.figuralOnly
+          ? `Menyusun soal Figural SVG (${i + 1}/${plan.length})...`
+          : `Menyusun ${subtes} bagian ${i + 1}/${plan.length}...`,
+        generatedCount: allQuestions.length,
+        totalCount: safeCount,
+        percent: batchStartPct,
+        batchStartPct,
+        batchEndPct,
+        currentBatch: i + 1,
+        totalBatches: plan.length,
+      });
+
+      const batch = await fetchBatchWithTopUp({
+        ai,
+        subtes: step.subtes,
+        subMateri: step.subMateri,
+        count: step.count,
+        includeFigural: step.includeFigural,
+        figuralOnly: step.figuralOnly,
+        avoidTopics: allQuestions.map((q) => summarizeQuestionStem(q.question)),
+        signal,
+      });
+      allQuestions.push(...batch);
     }
-    onProgress?.({
-      stageLabel: `Menyusun ${subtes} bagian ${i + 1}/${batchSizes.length} (${allQuestions.length}/${safeCount} soal)...`,
-      generatedCount: allQuestions.length,
-      totalCount: safeCount,
-      currentBatch: i + 1,
-      totalBatches: batchSizes.length,
-    });
-    const batch = await fetchBatchWithTopUp({
-      ai,
-      subtes,
-      subMateri,
-      count: batchSizes[i],
-      includeFigural: isFiguralMixed && i === batchSizes.length - 1,
-      figuralOnly: isFiguralOnly,
-      avoidTopics: allQuestions.map((q) => summarizeQuestionStem(q.question)),
-      signal,
-    });
-    allQuestions.push(...batch);
+  } catch (err) {
+    if (err && typeof err === 'object') {
+      err.partialQuestions = allQuestions;
+    }
+    throw err;
+  }
+
+  if (allQuestions.length === 0) {
+    throw new Error('Tidak ada soal valid yang berhasil dibuat. Silakan coba kembali.');
   }
 
   onProgress?.({
-    stageLabel: 'Selesai menyusun soal!',
+    stageLabel: 'Soal siap! Membuka layar ujian CAT...',
     generatedCount: allQuestions.length,
-    totalCount: safeCount,
-    currentBatch: batchSizes.length,
-    totalBatches: batchSizes.length,
+    totalCount: allQuestions.length,
+    percent: 100,
+    batchStartPct: 100,
+    batchEndPct: 100,
+    currentBatch: plan.length,
+    totalBatches: plan.length,
   });
 
   return {
@@ -8644,7 +9264,7 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
   const safeKey = validateApiKey(apiKey);
   const ai = new GoogleGenAI({ apiKey: safeKey });
 
-  // 30 TWK + 35 TIU + 45 TKP = 110 Soal (13 batch ringan & merata per sub-materi resmi)
+  // 30 TWK + 35 TIU + 45 TKP = 110 Soal (14 batch ringan: Figural dibagi 2×3 agar SVG tidak terpotong)
   const plan = [
     {
       subtes: 'TWK',
@@ -8678,7 +9298,7 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
       count: 11,
       includeFigural: false,
       figuralOnly: false,
-      label: 'Menyusun TIU Verbal (1/4)...',
+      label: 'Menyusun TIU Verbal (1/5)...',
     },
     {
       subtes: 'TIU',
@@ -8686,7 +9306,7 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
       count: 9,
       includeFigural: false,
       figuralOnly: false,
-      label: 'Menyusun TIU Numerik — Berhitung & Deret (2/4)...',
+      label: 'Menyusun TIU Numerik — Berhitung & Deret (2/5)...',
     },
     {
       subtes: 'TIU',
@@ -8695,16 +9315,23 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
       count: 9,
       includeFigural: false,
       figuralOnly: false,
-      label: 'Menyusun TIU Numerik — Perbandingan & Cerita (3/4)...',
+      label: 'Menyusun TIU Numerik — Perbandingan & Cerita (3/5)...',
     },
     {
       subtes: 'TIU',
-      subMateri:
-        'Kemampuan Figural: Serial (2 soal), Analogi (2 soal), dan Penalaran Matriks (2 soal)',
-      count: 6,
+      subMateri: 'Kemampuan Figural: Serial (2 soal) dan Analogi (1 soal)',
+      count: 3,
       includeFigural: true,
       figuralOnly: true,
-      label: 'Menyusun TIU Figural SVG (4/4)...',
+      label: 'Menyusun TIU Figural SVG (4/5)...',
+    },
+    {
+      subtes: 'TIU',
+      subMateri: 'Kemampuan Figural: Analogi (1 soal) dan Penalaran Matriks (2 soal)',
+      count: 3,
+      includeFigural: true,
+      figuralOnly: true,
+      label: 'Menyusun TIU Figural SVG (5/5)...',
     },
     {
       subtes: 'TKP',
@@ -8761,14 +9388,27 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
 
   try {
     for (let i = 0; i < plan.length; i++) {
-      if (i > 0) {
-        await delay(1000, signal);
+      if (signal?.aborted) {
+        throw new Error('Proses pembuatan soal dibatalkan.');
       }
+      if (i > 0) {
+        await delay(700, signal);
+      }
+
       const step = plan[i];
+      const batchStartPct = Math.round((allQuestions.length / totalCount) * 100);
+      const batchEndPct = Math.min(
+        99,
+        Math.round(((allQuestions.length + step.count) / totalCount) * 100)
+      );
+
       onProgress?.({
         stageLabel: step.label,
         generatedCount: allQuestions.length,
         totalCount,
+        percent: batchStartPct,
+        batchStartPct,
+        batchEndPct,
         currentBatch: i + 1,
         totalBatches: plan.length,
       });
@@ -8797,10 +9437,17 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
     throw err;
   }
 
+  if (allQuestions.length === 0) {
+    throw new Error('Tidak ada soal valid yang berhasil dibuat. Silakan coba kembali.');
+  }
+
   onProgress?.({
-    stageLabel: '110 Soal SKD Siap! Memulai Simulasi...',
+    stageLabel: '110 Soal SKD siap! Membuka layar ujian CAT...',
     generatedCount: allQuestions.length,
-    totalCount,
+    totalCount: allQuestions.length,
+    percent: 100,
+    batchStartPct: 100,
+    batchEndPct: 100,
     currentBatch: plan.length,
     totalBatches: plan.length,
   });
@@ -9127,7 +9774,7 @@ export function getDaysRemaining(dateStr) {
   const target = new Date(dateStr + 'T00:00:00');
   if (Number.isNaN(target.getTime())) return null;
   const diffMs = target.getTime() - today.getTime();
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  return Math.round(diffMs / (1000 * 60 * 60 * 24));
 }
 
 export function getCountdownParts(dateStr, now = new Date()) {
@@ -9214,3 +9861,159 @@ export function toDateKey(d = new Date()) {
   return `${y}-${m}-${day}`;
 }
 
+export function parseDateKey(dateKey) {
+  if (typeof dateKey !== 'string') return null;
+  const m = dateKey.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+export function diffCalendarDays(fromKey, toKey) {
+  const a = parseDateKey(fromKey);
+  const b = parseDateKey(toKey);
+  if (a === null || b === null) return null;
+  return Math.round((b - a) / 86400000);
+}
+
+export function addDaysToKey(dateKey, delta) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return toDateKey(new Date(y, m - 1, d + delta));
+}
+
+export function formatShortDateId(dateInput) {
+  if (!dateInput) return '-';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const d =
+    typeof dateInput === 'string' && !dateInput.includes('T')
+      ? new Date(`${dateInput}T00:00:00`)
+      : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '-';
+  return `${d.getDate()} ${months[d.getMonth()]}`;
+}
+
+export function isoToDateKey(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : toDateKey(d);
+}
+
+
+=== src\utils\streakUtils.js ===
+
+import { toDateKey, diffCalendarDays, addDaysToKey } from './dateUtils';
+
+export const MAX_FREEZE_DAYS = 3;
+
+export function computeStreakStatus(streak, todayKey = toDateKey()) {
+  const count = Number(streak?.count || 0);
+  const lastActiveDate = streak?.lastActiveDate || null;
+
+  if (!lastActiveDate || count <= 0) {
+    return {
+      count: 0,
+      status: 'empty', // 'empty' | 'active' | 'pending' | 'frozen' | 'broken'
+      freezeUsed: 0,
+      freezeRemaining: MAX_FREEZE_DAYS,
+      pendingFrozenDates: [],
+      isActiveToday: false,
+      previousCount: 0,
+    };
+  }
+
+  const gap = diffCalendarDays(lastActiveDate, todayKey);
+  if (gap === null) {
+    return {
+      count: 0,
+      status: 'empty',
+      freezeUsed: 0,
+      freezeRemaining: MAX_FREEZE_DAYS,
+      pendingFrozenDates: [],
+      isActiveToday: false,
+      previousCount: 0,
+    };
+  }
+
+  // Sudah aktif hari ini (atau clock mundur)
+  if (gap <= 0) {
+    return {
+      count,
+      status: 'active',
+      freezeUsed: 0,
+      freezeRemaining: MAX_FREEZE_DAYS,
+      pendingFrozenDates: [],
+      isActiveToday: true,
+      previousCount: count,
+    };
+  }
+
+  // Terakhir aktif kemarin — hari ini belum berakhir, belum memakai freeze
+  if (gap === 1) {
+    return {
+      count,
+      status: 'pending',
+      freezeUsed: 0,
+      freezeRemaining: MAX_FREEZE_DAYS,
+      pendingFrozenDates: [],
+      isActiveToday: false,
+      previousCount: count,
+    };
+  }
+
+  // Bolong 1..3 hari berturut-turut (gap 2..4) -> dibekukan
+  const missedDays = gap - 1;
+  if (missedDays <= MAX_FREEZE_DAYS) {
+    const pendingFrozenDates = [];
+    for (let i = 1; i <= missedDays; i++) {
+      pendingFrozenDates.push(addDaysToKey(lastActiveDate, i));
+    }
+    return {
+      count,
+      status: 'frozen',
+      freezeUsed: missedDays,
+      freezeRemaining: MAX_FREEZE_DAYS - missedDays,
+      pendingFrozenDates,
+      isActiveToday: false,
+      previousCount: count,
+    };
+  }
+
+  // Bolong >= 4 hari berturut-turut -> streak pecah
+  return {
+    count: 0,
+    status: 'broken',
+    freezeUsed: 0,
+    freezeRemaining: MAX_FREEZE_DAYS,
+    pendingFrozenDates: [],
+    isActiveToday: false,
+    previousCount: count,
+  };
+}
+
+=== src\utils\svgUtils.js ===
+
+export function sanitizeSvgMarkup(svgStr, fallbackViewBox = '') {
+  if (!svgStr || typeof svgStr !== 'string') return '';
+  const trimmed = svgStr.trim();
+  if (!/<svg[\s>]/i.test(trimmed) || !/<\/svg>/i.test(trimmed)) return '';
+
+  return trimmed
+    .replace(/<(script|foreignObject|iframe|object|embed)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|foreignObject|iframe|object|embed|image|link|meta)\b[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(?:xlink:)?href\s*=\s*(?:"(?!#)[^"]*"|'(?!#)[^']*'|(?!#)[^\s>]+)/gi, '')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/@import\b[^;]*/gi, '')
+    .replace(/<svg([^>]*?)>/i, (m, attrs) => {
+      let nextAttrs = attrs.replace(
+        /\s(width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
+        ''
+      );
+      if (!/\bxmlns\s*=/i.test(nextAttrs)) {
+        nextAttrs += ' xmlns="http://www.w3.org/2000/svg"';
+      }
+      if (fallbackViewBox && !/\bviewBox\s*=/i.test(nextAttrs)) {
+        nextAttrs += ` viewBox="${fallbackViewBox}"`;
+      }
+      return `<svg${nextAttrs}>`;
+    });
+}

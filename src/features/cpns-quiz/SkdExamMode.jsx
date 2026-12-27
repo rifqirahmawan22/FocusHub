@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { formatSecondsToMMSS } from '../../utils/dateUtils';
 import { sanitizeSvgMarkup } from '../../utils/svgUtils';
 import MathText from '../../components/ui/MathText';
+import { Moon, Sun } from 'lucide-react';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
@@ -11,6 +12,8 @@ export default function SkdExamMode({
   durationSeconds = 0,
   onSubmit,
   onExit,
+  theme = 'light',
+  onToggleTheme,
 }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -195,6 +198,21 @@ export default function SkdExamMode({
                 <span className="t-28 tabular">{formatSecondsToMMSS(elapsedSeconds)}</span>
                 <span className="t-12 muted">{isPaused ? 'dijeda' : 'tanpa batas'}</span>
               </div>
+            )}
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="icon-btn"
+                aria-label="Ganti tema"
+                title={theme === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-[18px] w-[18px]" />
+                ) : (
+                  <Moon className="h-[18px] w-[18px]" />
+                )}
+              </button>
             )}
 
             <button

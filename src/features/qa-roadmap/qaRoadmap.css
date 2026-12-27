@@ -50,3 +50,11 @@
   .qa-columns { grid-template-columns: 1fr; }
   .qa-detail { position: static; max-height: none; }
 }
+
+/* Hover selektif */
+.qa-topic { transition: background-color 120ms ease, border-color 120ms ease; }
+.qa-topic:hover:not(.selected) { background: rgba(128, 140, 128, 0.08); border-left-color: var(--grey); }
+.qa-seg button { transition: background-color 120ms ease, color 120ms ease; }
+.qa-seg button:hover:not([aria-checked="true"]) { background: rgba(128, 140, 128, 0.12); }
+.qa-box { transition: background-color 120ms ease; }
+.qa-box:hover:not([aria-pressed="true"]) { background: rgba(128, 140, 128, 0.14); }

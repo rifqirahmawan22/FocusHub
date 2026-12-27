@@ -154,7 +154,19 @@ body {
   border: 1.5px solid transparent;
   text-decoration: none;
   white-space: nowrap;
-  transition: opacity 150ms ease, background-color 150ms ease;
+  transition:
+    opacity 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease,
+    transform 120ms ease,
+    box-shadow 150ms ease,
+    filter 150ms ease;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .btn-lime {
@@ -163,7 +175,16 @@ body {
   border-color: var(--lime);
 }
 
-.btn-lime:hover { opacity: 0.92; }
+.btn-lime:hover:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.hero-band .btn-lime:hover:not(:disabled) {
+  filter: brightness(1.04);
+  box-shadow: 0 0 0 2px var(--hero-fg);
+}
 
 .btn-outline-ink {
   background: transparent;
@@ -171,7 +192,10 @@ body {
   border-color: var(--ink);
 }
 
-.btn-outline-ink:hover { background: rgba(128, 140, 128, 0.12); }
+.btn-outline-ink:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--ground);
+}
 
 .btn-outline-light {
   background: transparent;
@@ -179,7 +203,10 @@ body {
   border-color: var(--hero-fg);
 }
 
-.btn-outline-light:hover { background: rgba(232, 238, 227, 0.08); }
+.btn-outline-light:hover:not(:disabled) {
+  background: var(--hero-fg);
+  color: #0F1A12;
+}
 
 .btn-sm {
   padding: 8px 14px;
@@ -199,9 +226,14 @@ body {
   text-decoration: none;
   display: inline-block;
   width: fit-content;
+  transition: color 120ms ease, border-color 120ms ease, opacity 120ms ease;
 }
 
-.text-link:hover { opacity: 0.72; }
+.text-link:hover:not(:disabled) {
+  color: var(--katalon);
+  border-bottom-color: var(--katalon);
+  opacity: 0.82;
+}
 
 /* TOP BAR */
 .topbar {
@@ -247,10 +279,12 @@ body {
   padding-top: 3px;
   cursor: pointer;
   white-space: nowrap;
+  transition: color 120ms ease, border-color 120ms ease;
 }
 
-.nav-tab:hover {
+.nav-tab:hover:not(.active) {
   color: var(--ink);
+  border-bottom-color: var(--grey);
 }
 
 .nav-tab.active {
@@ -276,9 +310,12 @@ body {
   color: var(--ink);
   cursor: pointer;
   border-radius: 6px;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-.icon-btn:hover { background: rgba(128, 140, 128, 0.12); }
+.icon-btn:hover {
+  background: var(--hairline);
+}
 
 /* HERO BAND */
 .hero-band {
@@ -967,4 +1004,40 @@ html.dark .cpns-tabbar-inner {
 .cpns-flag-btn.active:hover {
   background: var(--ink);
   opacity: 0.9;
+}
+
+/* Hover selektif modul CPNS & CAT */
+.cpns-tab-btn {
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.cpns-tab-btn:hover:not(.active) {
+  color: var(--ink);
+  border-bottom-color: var(--grey);
+}
+
+.cpns-subtes-row {
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.cpns-subtes-row:hover:not(.selected) {
+  background: rgba(128, 140, 128, 0.10);
+  border-left-color: var(--grey);
+}
+
+.cpns-jumlah-seg {
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.cpns-jumlah-seg:hover:not(.selected) {
+  background: rgba(128, 140, 128, 0.14);
+}
+
+.cpns-option-row:hover:not(.selected) {
+  background: rgba(128, 140, 128, 0.14);
+}
+
+.cpns-q-cell {
+  transition: outline-color 100ms ease, opacity 100ms ease;
+}
+.cpns-q-cell:hover:not(.current) {
+  outline: 2px solid var(--grey);
+  outline-offset: 1px;
 }

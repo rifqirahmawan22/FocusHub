@@ -204,6 +204,8 @@ export default function App() {
                 onClearQuickLaunch={() => setQuizQuickLaunch(null)}
                 onExamStateChange={setInExamDistractionFree}
                 onOpenSettings={() => setSettingsOpen(true)}
+                theme={theme}
+                onToggleTheme={handleToggleTheme}
               />
             )}
 

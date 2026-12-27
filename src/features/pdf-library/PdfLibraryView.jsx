@@ -16,11 +16,12 @@ function inline(text) {
     if (t.startsWith('**')) return <strong key={i}>{t.slice(2, -2)}</strong>;
     if (t[0] === '*') return <em key={i}>{t.slice(1, -1)}</em>;
     const m = t.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (!m) return t;
     return <a key={i} href={m[2]} target="_blank" rel="noreferrer">{m[1]}</a>;
   });
 }
 
-function Markdown({ content }) {
+function Markdown({ content, fontSize }) {
   const lines = content.split(/\r?\n/);
   const out = [];
   let i = 0;
@@ -52,7 +53,11 @@ function Markdown({ content }) {
     else if (line.trim()) out.push(<p key={key}>{inline(line)}</p>);
     i++;
   }
-  return <article className="lib-md">{out}</article>;
+  return (
+    <article className="lib-md" style={fontSize ? { fontSize: `${fontSize}px` } : undefined}>
+      {out}
+    </article>
+  );
 }
 
 export default function PdfLibraryView({
@@ -176,7 +181,9 @@ export default function PdfLibraryView({
       } else {
         const buffer = await file.arrayBuffer();
         const doc = await pdfjsLib.getDocument({ data: buffer.slice(0) }).promise;
-        id = await addPdfBook({ ...meta, fileType: 'pdf', totalPages: doc.numPages }, buffer);
+        const pageCount = doc.numPages;
+        if (typeof doc.destroy === 'function') await doc.destroy();
+        id = await addPdfBook({ ...meta, fileType: 'pdf', totalPages: pageCount }, buffer);
       }
       setBookId(id);
       if (autoScan) setImportId(id);
@@ -204,24 +211,36 @@ export default function PdfLibraryView({
     const notes = pdfNotes.filter((n) => n.bookId === bookId)
       .sort((a, b) => a.page - b.page || new Date(b.createdAt) - new Date(a.createdAt));
     const read = Math.min(Math.max(0, page - startPage), readTargetPages);
+    const mdFontSize = Math.max(12, Math.min(28, Math.round(17 * (scale / 1.25))));
+
     return (
-      <div>
+      <div className="lib-reader-wrap">
         <div className="lib-row lib-head">
           <div>
-            <button type="button" className="t-14 muted" onClick={() => setBookId(null)}>‹ Kembali ke perpustakaan</button>
+            <button type="button" className="lib-back" onClick={() => setBookId(null)}>
+              <span aria-hidden="true">‹</span>
+              <span>Kembali ke perpustakaan</span>
+            </button>
             <h1 className="t-28">{book.title}</h1>
-            <span className="t-12 muted">{isMd ? 'Markdown, 1 halaman' : `Penanda otomatis aktif, halaman ${page} dari ${total}`}</span>
+            <span className="t-12 muted">
+              {isMd ? 'Markdown, 1 halaman' : `Penanda otomatis aktif, halaman ${page} dari ${total}`}
+            </span>
           </div>
           {readTargetPages > 0 && (
             <div className="lib-inline">
               <span className="t-14">{read} dari {readTargetPages} halaman target fokus</span>
-              <span className="lib-segs">{Array.from({ length: readTargetPages }, (_, i) => <i key={i} className={i < read ? 'on' : ''} />)}</span>
+              <span className="lib-segs">
+                {Array.from({ length: readTargetPages }, (_, i) => <i key={i} className={i < read ? 'on' : ''} />)}
+              </span>
             </div>
           )}
         </div>
+
         <div className="lib-row lib-controls">
           {isMd ? (
-            <button type="button" className="text-link" onClick={() => setRaw((v) => !v)}>{raw ? 'Lihat tampilan' : 'Lihat sumber'}</button>
+            <button type="button" className="text-link" onClick={() => setRaw((v) => !v)}>
+              {raw ? 'Lihat tampilan' : 'Lihat sumber'}
+            </button>
           ) : (
             <form className="lib-inline" onSubmit={(e) => { e.preventDefault(); goTo(Number(pageInput) || 1); }}>
               <button type="button" className="text-link" disabled={page <= 1} onClick={() => goTo(page - 1)}>Sebelumnya</button>
@@ -231,22 +250,35 @@ export default function PdfLibraryView({
             </form>
           )}
           <div className="lib-inline">
-            {!isMd && (
-              <>
-                <button type="button" className="lib-step" aria-label="Perkecil" onClick={() => setScale((s) => Math.max(0.6, +(s - 0.15).toFixed(2)))}>−</button>
-                <span className="t-12 tabular">{Math.round(scale * 100)}%</span>
-                <button type="button" className="lib-step" aria-label="Perbesar" onClick={() => setScale((s) => Math.min(2.5, +(s + 0.15).toFixed(2)))}>+</button>
-                <button type="button" className="t-14 muted" onClick={() => setDark((v) => !v)}>Latar: {dark ? 'gelap' : 'terang'}</button>
-              </>
-            )}
-            <button type="button" className={`lib-tab ${showNotes ? 'on' : ''}`} aria-pressed={showNotes} onClick={() => setShowNotes((v) => !v)}>Catatan ({notes.length})</button>
+            <button type="button" className="lib-step" aria-label="Perkecil" onClick={() => setScale((s) => Math.max(0.6, +(s - 0.15).toFixed(2)))}>−</button>
+            <span className="t-12 tabular">{Math.round(scale * 100)}%</span>
+            <button type="button" className="lib-step" aria-label="Perbesar" onClick={() => setScale((s) => Math.min(2.5, +(s + 0.15).toFixed(2)))}>+</button>
+            <button type="button" className="t-14 muted lib-theme-btn" onClick={() => setDark((v) => !v)}>
+              Latar: {dark ? 'gelap' : 'terang'}
+            </button>
+            <button type="button" className={`lib-tab ${showNotes ? 'on' : ''}`} aria-pressed={showNotes} onClick={() => setShowNotes((v) => !v)}>
+              Catatan ({notes.length})
+            </button>
           </div>
         </div>
 
         <div className={`lib-reader ${showNotes ? '' : 'wide'}`}>
-          <div className={`lib-stage ${!isMd && dark ? 'dark' : ''}`}>
-            {isMd ? (raw ? <pre className="lib-raw">{book.markdownText || ''}</pre> : <Markdown content={book.markdownText || ''} />)
-              : error ? <p className="t-14">{error}</p> : <canvas ref={canvasRef} className="lib-sheet" />}
+          <div className={`lib-stage ${dark ? 'dark' : ''}`}>
+            {isMd ? (
+              <div className="lib-sheet lib-md-sheet">
+                {raw ? (
+                  <pre className="lib-raw" style={{ fontSize: `${Math.max(11, mdFontSize - 4)}px` }}>
+                    {book.markdownText || ''}
+                  </pre>
+                ) : (
+                  <Markdown content={book.markdownText || ''} fontSize={mdFontSize} />
+                )}
+              </div>
+            ) : error ? (
+              <p className="t-14">{error}</p>
+            ) : (
+              <canvas ref={canvasRef} className="lib-sheet" />
+            )}
           </div>
           {showNotes && (
             <aside className="lib-notes">

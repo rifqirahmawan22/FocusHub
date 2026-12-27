@@ -8,39 +8,80 @@
 .lib-segs { display: flex; gap: 2px; }
 .lib-segs i { flex: 1; min-width: 8px; max-width: 10px; height: 20px; border-radius: 2px; border: 1.5px solid var(--grey); }
 .lib-segs i.on { background: var(--ink); border-color: var(--ink); }
-.lib-drop { min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; border: 2px dashed var(--ink); }
+.lib-drop { min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; border: 2px dashed var(--ink); transition: background-color 120ms ease; }
+.lib-drop:hover { background: rgba(128, 140, 128, 0.08); }
 .lib-check { display: flex; gap: 12px; cursor: pointer; }
 .lib-check input { width: 20px; height: 20px; accent-color: var(--ink); flex-shrink: 0; }
 .lib-check span span, .lib-check strong { display: block; }
 
+/* Tombol kembali lebih ke atas, lebih besar & tegas */
+.lib-reader-wrap { margin-top: -16px; }
+.lib-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1.5px solid transparent;
+  padding: 2px 0;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.lib-back:hover {
+  color: var(--katalon);
+  border-bottom-color: var(--katalon);
+}
+
 .lib-head { align-items: flex-end; padding-bottom: 18px; border-bottom: 1px solid var(--hairline); }
 .lib-controls { align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hairline); }
-.lib-controls button:disabled { opacity: .35; }
+.lib-controls button:disabled { opacity: .35; cursor: not-allowed; }
 .lib-page { width: 44px; text-align: center; font-weight: 700; background: transparent; color: var(--ink); border-bottom: 2px solid var(--ink); }
-.lib-step { width: 26px; height: 26px; border: 1px solid var(--grey); border-radius: 6px; }
-.lib-tab { font-size: 13px; font-weight: 600; border-bottom: 3px solid transparent; }
+.lib-step { width: 26px; height: 26px; border: 1px solid var(--grey); border-radius: 6px; transition: background-color 120ms ease, border-color 120ms ease; }
+.lib-step:hover:not(:disabled) { background: var(--hairline); border-color: var(--ink); }
+.lib-tab { font-size: 13px; font-weight: 600; border-bottom: 3px solid transparent; padding-bottom: 2px; transition: color 120ms ease, border-color 120ms ease; }
+.lib-tab:hover:not(.on) { border-bottom-color: var(--grey); }
 .lib-tab.on { border-bottom-color: var(--ink); }
+.lib-theme-btn { transition: color 120ms ease; }
+.lib-theme-btn:hover { color: var(--ink); }
 
 .lib-reader { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); }
 .lib-reader.wide { grid-template-columns: minmax(0, 1fr); }
-.lib-stage { display: flex; overflow: auto; min-height: 60vh; padding: 32px 32px 32px 0; }
-.lib-stage.dark { background: #171717; color: #fff; padding-left: 32px; }
+.lib-stage { display: flex; overflow: auto; min-height: 60vh; padding: 32px; }
+.lib-stage.dark { background: #171717; color: #fff; }
 .lib-sheet { margin: 0 auto; height: fit-content; background: #fff; border: 1px solid var(--hairline); }
-.lib-raw { width: 100%; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.lib-md { width: 100%; max-width: 68ch; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
-.lib-md h1, .lib-md h2, .lib-md h3 { font-family: var(--font-display); font-weight: 800; line-height: 1.08; }
-.lib-md h1 { font-size: 48px; }
-.lib-md h2 { font-size: 28px; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
-.lib-md h3 { font-size: 22px; }
+
+/* Kertas Markdown agar layout sekitar sama seperti membaca PDF */
+.lib-md-sheet {
+  width: min(100%, 820px);
+  padding: 48px 56px;
+  color: #0F1A12;
+  background: #fff;
+  border: 1px solid #D5DDCF;
+  box-shadow: 0 2px 12px rgba(15, 26, 18, 0.08);
+  --sheet-ink: #0F1A12;
+  --sheet-line: #D5DDCF;
+  --sheet-code-bg: #EEF2EB;
+}
+
+.lib-raw { width: 100%; font-size: 12px; color: #0F1A12; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lib-md { width: 100%; max-width: 68ch; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; font-size: 17px; line-height: 1.6; color: #0F1A12; overflow-wrap: anywhere; }
+.lib-md h1, .lib-md h2, .lib-md h3 { font-family: var(--font-display); font-weight: 800; line-height: 1.08; color: var(--sheet-ink, #0F1A12); }
+.lib-md h1 { font-size: 2.4em; }
+.lib-md h2 { font-size: 1.65em; padding-bottom: 10px; border-bottom: 1px solid var(--sheet-line, var(--hairline)); }
+.lib-md h3 { font-size: 1.3em; }
 .lib-md ul { list-style: disc; padding-left: 20px; }
 .lib-md ol { list-style: decimal; padding-left: 20px; }
-.lib-md blockquote { border-left: 3px solid var(--ink); padding-left: 18px; }
-.lib-md pre, .lib-md code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; background: var(--hairline); }
-.lib-md code { padding: 2px 6px; }
-.lib-md pre { padding: 16px 18px; white-space: pre-wrap; }
-.lib-md pre code { padding: 0; }
-.lib-md a { text-decoration: underline; }
-.lib-md hr { border-color: var(--hairline); }
+.lib-md blockquote { border-left: 3px solid var(--sheet-ink, var(--ink)); padding-left: 18px; }
+.lib-md pre, .lib-md code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.78em; background: var(--sheet-code-bg, var(--hairline)); color: #0F1A12; }
+.lib-md code { padding: 2px 6px; border-radius: 3px; }
+.lib-md pre { padding: 16px 18px; white-space: pre-wrap; border-radius: 4px; }
+.lib-md pre code { padding: 0; background: transparent; }
+.lib-md a { text-decoration: underline; color: #1F5A3A; }
+.lib-md hr { border-color: var(--sheet-line, var(--hairline)); }
 
 .lib-notes { display: flex; flex-direction: column; gap: 20px; padding: 32px 0 32px 28px; border-left: 1px solid var(--hairline); }
 .lib-notes textarea { width: 100%; margin-bottom: 16px; font-size: 14px; background: transparent; color: var(--ink); border-bottom: 2px solid var(--ink); padding: 6px 2px; }
@@ -49,6 +90,7 @@
 
 @media (max-width: 960px) {
   .lib-reader { grid-template-columns: minmax(0, 1fr); }
-  .lib-stage { padding-right: 0; }
+  .lib-stage { padding: 20px 12px; }
+  .lib-md-sheet { padding: 28px 20px; }
   .lib-notes { border-left: 0; padding-left: 0; }
 }

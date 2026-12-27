@@ -14,8 +14,41 @@ import SkdExamMode from './SkdExamMode';
 import SkdEvaluationView from './SkdEvaluationView';
 import { sanitizeQuestions, safeParseJson } from './sessionUtils';
 
-const packageLabel = (category) =>
-  ['TWK', 'TIU', 'TKP'].includes(category) ? category : 'TWK & TIU';
+const packageLabel = (category) => {
+  if (['TWK', 'TIU', 'TKP'].includes(category)) return category;
+  if (category === 'TRYOUT' || category === 'SKD') return 'SKD (TWK, TIU, TKP)';
+  return 'TWK & TIU';
+};
+
+function formatLongDateId(dateInput) {
+  if (!dateInput) return '-';
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function getPacketSignature(questions) {
+  if (!Array.isArray(questions) || questions.length === 0) return '';
+  const first = String(questions[0]?.question || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  return `${questions.length}:${first}`;
+}
+
+function isTryoutPacket(item) {
+  return (
+    item?.mode === 'tryout' ||
+    item?.category === 'TRYOUT' ||
+    item?.source === 'generated-tryout' ||
+    item?.maxScore === 550
+  );
+}
 
 export default function CpnsQuizView({
   quizzes = [],
@@ -25,6 +58,8 @@ export default function CpnsQuizView({
   onClearQuickLaunch,
   onExamStateChange,
   onOpenSettings,
+  theme = 'light',
+  onToggleTheme,
 }) {
   const [activeSubTab, setActiveSubTab] = useState('drill'); // 'drill' | 'tryout' | 'history'
   const [screenMode, setScreenMode] = useState('home'); // 'home' | 'exam' | 'evaluation'
@@ -90,6 +125,94 @@ export default function CpnsQuizView({
     }, 450);
     return () => clearInterval(id);
   }, [isGenerating, genProgress]);
+
+  const tryouts = useMemo(
+    () => quizHistory.filter((h) => isTryoutPacket(h)),
+    [quizHistory]
+  );
+
+  // Gabungkan paket Try Out di db.quizzes dan riwayat Try Out lama tanpa duplikasi
+  const { tryoutBankItems, otherBankItems, tryoutBankTitleBySig, nextTryoutBankNumber } =
+    useMemo(() => {
+      const generatedQuizzes = quizzes.filter((q) => q.source === 'generated-tryout');
+      const others = quizzes.filter((q) => q.source !== 'generated-tryout');
+
+      const mapBySig = new Map();
+
+      // 1. Masukkan yang tersimpan di db.quizzes terlebih dahulu
+      generatedQuizzes.forEach((q) => {
+        const qs = Array.isArray(q.questions) ? q.questions : [];
+        const sig = q.bankSignature || getPacketSignature(qs);
+        if (!sig) return;
+        mapBySig.set(sig, {
+          key: `db-${q.id}`,
+          dbId: q.id,
+          source: 'generated-tryout',
+          category: q.category || 'TRYOUT',
+          mode: 'tryout',
+          originalTitle: q.title,
+          createdAt: q.createdAt,
+          questions: qs,
+          signature: sig,
+          lastScore: q.lastScore ?? null,
+          maxScore: qs.length * 5,
+        });
+      });
+
+      // 2. Masukkan riwayat Try Out lama (urut lama -> baru supaya tanggal generate = kemunculan pertama)
+      const histAsc = [...tryouts].sort(
+        (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+      );
+      histAsc.forEach((h) => {
+        const qs = safeParseJson(h?.questionsJson, []);
+        if (!Array.isArray(qs) || qs.length === 0) return;
+        const sig = getPacketSignature(qs);
+        if (!sig) return;
+
+        if (mapBySig.has(sig)) {
+          const existing = mapBySig.get(sig);
+          existing.lastScore = h.totalScore ?? existing.lastScore;
+          existing.maxScore = h.maxScore || existing.maxScore;
+          if (new Date(h.createdAt) < new Date(existing.createdAt)) {
+            existing.createdAt = h.createdAt;
+          }
+        } else {
+          mapBySig.set(sig, {
+            key: `hist-${h.id}`,
+            dbId: null,
+            source: 'tryout-history',
+            category: 'TRYOUT',
+            mode: 'tryout',
+            originalTitle: h.title,
+            createdAt: h.createdAt,
+            questions: qs,
+            signature: sig,
+            lastScore: h.totalScore ?? null,
+            maxScore: h.maxScore || qs.length * 5,
+          });
+        }
+      });
+
+      const sorted = [...mapBySig.values()].sort(
+        (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+      );
+      const titleMap = new Map();
+      const numbered = sorted.map((item, idx) => {
+        const numberedTitle = `Bank soal ${idx + 1} — ${formatLongDateId(item.createdAt)}`;
+        titleMap.set(item.signature, numberedTitle);
+        return {
+          ...item,
+          title: numberedTitle,
+        };
+      });
+
+      return {
+        tryoutBankItems: numbered,
+        otherBankItems: others,
+        tryoutBankTitleBySig: titleMap,
+        nextTryoutBankNumber: numbered.length + 1,
+      };
+    }, [quizzes, tryouts]);
 
   const handleCancelGenerate = () => {
     abortRef.current?.abort();
@@ -301,9 +424,29 @@ export default function CpnsQuizView({
         },
       });
       if (!mountedRef.current || controller.signal.aborted) return;
+
+      // Langsung simpan ke Bank Soal offline begitu selesai di-generate
+      const nowIso = new Date().toISOString();
+      const bankTitle = `Bank soal ${nextTryoutBankNumber} — ${formatLongDateId(nowIso)}`;
+      try {
+        await db.quizzes.add({
+          title: bankTitle,
+          category: 'TRYOUT',
+          source: 'generated-tryout',
+          bankSignature: getPacketSignature(res.questions),
+          questionCount: res.questions.length,
+          questions: res.questions,
+          lastScore: null,
+          lastAttemptAt: null,
+          createdAt: nowIso,
+        });
+      } catch (saveErr) {
+        console.error('Gagal menyimpan Try Out ke bank soal:', saveErr);
+      }
+
       await finishToExam({
         mode: 'tryout',
-        title: res.title,
+        title: bankTitle,
         questions: res.questions,
         durationSeconds: SKD_RULES.TRYOUT_DURATION_SECONDS,
       });
@@ -328,20 +471,31 @@ export default function CpnsQuizView({
   };
 
   const openOfflinePackage = (quiz) => {
+    const isTryout =
+      isTryoutPacket(quiz) ||
+      (Array.isArray(quiz?.questions) && quiz.questions.length >= 100);
     startSession({
-      mode: 'drill',
-      title: quiz?.title || 'Paket Offline',
+      mode: isTryout ? 'tryout' : 'drill',
+      title: quiz?.title || 'Bank Soal',
       questions: quiz?.questions,
-      perQuestionSeconds: 90,
+      durationSeconds: isTryout ? SKD_RULES.TRYOUT_DURATION_SECONDS : 0,
+      perQuestionSeconds: isTryout ? 0 : 90,
     });
   };
 
   const restartFromHistory = (item) => {
-    const isTryout = item?.mode === 'tryout';
+    const isTryout = isTryoutPacket(item);
+    const qs = safeParseJson(item?.questionsJson, []);
+    const sig = getPacketSignature(qs);
+    const displayTitle =
+      isTryout && sig && tryoutBankTitleBySig.has(sig)
+        ? tryoutBankTitleBySig.get(sig)
+        : item?.title || 'Latihan';
+
     startSession({
-      mode: item?.mode || 'drill',
-      title: item?.title || 'Latihan',
-      questions: safeParseJson(item?.questionsJson, []),
+      mode: item?.mode || (isTryout ? 'tryout' : 'drill'),
+      title: displayTitle,
+      questions: qs,
       durationSeconds: isTryout ? SKD_RULES.TRYOUT_DURATION_SECONDS : 0,
       perQuestionSeconds: isTryout ? 0 : 90,
     });
@@ -373,10 +527,6 @@ export default function CpnsQuizView({
     }
   };
 
-  const tryouts = useMemo(
-    () => quizHistory.filter((h) => h.mode === 'tryout' || h.maxScore === 550),
-    [quizHistory]
-  );
   // Pisahkan Try Out penuh dari latihan subtes agar bar PG 65/80/166 akurat
   const latestTryout = tryouts[0] || null;
 
@@ -409,6 +559,8 @@ export default function CpnsQuizView({
         durationSeconds={sessionMeta.durationSeconds}
         onSubmit={handleExamSubmit}
         onExit={() => setScreenMode('home')}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
       />
     );
   }
@@ -932,22 +1084,50 @@ export default function CpnsQuizView({
               </div>
             </section>
 
-            {/* Paket offline */}
+            {/* Bank soal (Try Out hasil generate + paket offline / impor PDF) */}
             <section className="cpns-sec-grid">
               <div className="cpns-sec-title">
-                <h2 className="t-28">Paket offline</h2>
+                <h2 className="t-28">Bank soal</h2>
               </div>
 
               <div className="cpns-sec-body">
                 <div className="border-t border-b border-hairline">
-                  {quizzes.length === 0 && (
+                  {tryoutBankItems.length === 0 && otherBankItems.length === 0 && (
                     <div className="py-6 t-14 muted">
-                      Belum ada paket offline. Impor dari e-book di Perpustakaan atau generate soal dulu.
+                      Belum ada paket di bank soal. Impor dari e-book di Perpustakaan atau generate Try Out dulu.
                     </div>
                   )}
-                  {quizzes.map((quiz) => (
+
+                  {tryoutBankItems.map((bank) => (
                     <div
-                      key={quiz.id}
+                      key={bank.key}
+                      className="flex flex-wrap items-baseline justify-between gap-4 py-4 border-b border-hairline last:border-b-0"
+                    >
+                      <div>
+                        <div className="text-[15px] font-semibold">{bank.title}</div>
+                        <div className="t-12 muted tabular">
+                          {bank.questions.length} soal {packageLabel(bank.category)} ·{' '}
+                          {bank.source === 'generated-tryout'
+                            ? 'Tersimpan offline'
+                            : 'Dari riwayat try out'}
+                          {bank.lastScore !== null
+                            ? ` · Skor terakhir ${bank.lastScore}/${bank.maxScore}`
+                            : ' · Belum dikerjakan'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openOfflinePackage(bank)}
+                        className="text-link shrink-0"
+                      >
+                        Kerjakan offline
+                      </button>
+                    </div>
+                  ))}
+
+                  {otherBankItems.map((quiz) => (
+                    <div
+                      key={`quiz-${quiz.id}`}
                       className="flex flex-wrap items-baseline justify-between gap-4 py-4 border-b border-hairline last:border-b-0"
                     >
                       <div>
@@ -1039,7 +1219,7 @@ export default function CpnsQuizView({
                 <div className="flex flex-col gap-2 t-14">
                   <p>1. Soal disusun bertahap dalam 14 batch ringan (3–11 soal) agar respons Gemini API lengkap.</p>
                   <p>2. Timer 100 menit berjalan otomatis, bisa dijeda (P), dan mengirim jawaban saat waktu habis.</p>
-                  <p>3. Setelah selesai, seluruh paket soal tersimpan offline di tab Riwayat.</p>
+                  <p>3. Begitu selesai disusun, paket soal langsung tersimpan otomatis di Bank soal dan bisa diulang di tab Riwayat.</p>
                 </div>
 
                 <div>
@@ -1087,12 +1267,19 @@ export default function CpnsQuizView({
                     {tryouts.slice(0, 5).map((item) => {
                       const pct = Math.min(100, Math.round((item.totalScore / 550) * 100));
                       const pgPct = Math.round((311 / 550) * 100);
+                      const qs = safeParseJson(item?.questionsJson, []);
+                      const sig = getPacketSignature(qs);
+                      const label =
+                        sig && tryoutBankTitleBySig.has(sig)
+                          ? tryoutBankTitleBySig.get(sig)
+                          : item.title;
+
                       return (
                         <div
                           key={item.id}
                           className="grid grid-cols-1 md:grid-cols-12 items-center gap-4 py-4 border-b border-hairline last:border-b-0"
                         >
-                          <div className="md:col-span-4 font-semibold text-sm">{item.title}</div>
+                          <div className="md:col-span-4 font-semibold text-sm">{label}</div>
                           <div className="md:col-span-2 t-14 tabular">
                             {item.totalScore} / {item.maxScore}
                           </div>

@@ -73,3 +73,13 @@
 .job-segments button + button { border-left: 2px solid var(--ink); }
 .job-rejected button { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 8px 14px; border: 1.5px solid var(--ink); }
 .job-field [aria-checked="true"] { background: var(--ink); color: var(--ground); }
+/* Hover selektif */
+.job-tabs [role="tab"] { transition: color 120ms ease, border-color 120ms ease; }
+.job-tabs [role="tab"]:hover:not([aria-selected="true"]) { color: var(--ink); border-bottom-color: var(--grey); }
+.job-segments button, .job-rejected button { transition: background-color 120ms ease, color 120ms ease; }
+.job-segments button:hover:not([aria-checked="true"]),
+.job-rejected button:hover:not([aria-checked="true"]) { background: rgba(128, 140, 128, 0.12); }
+.job-company { transition: color 120ms ease; }
+.job-company:hover { color: var(--katalon); text-decoration: underline; }
+.job-table tbody tr { transition: background-color 120ms ease; }
+.job-table tbody tr:hover { background: rgba(128, 140, 128, 0.08); }
