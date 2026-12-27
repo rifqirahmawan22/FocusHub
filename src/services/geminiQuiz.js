@@ -7,11 +7,24 @@ const MODEL_CANDIDATES = [
   'gemini-3-flash-preview',
 ];
 
+function getModelOrder(subtes) {
+  // Untuk TIU (hitungan, logika, SVG figural), dahulukan model reguler agar lebih akurat
+  if (subtes === 'TIU') {
+    return [
+      'gemini-3.5-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3-flash-preview',
+    ];
+  }
+  return MODEL_CANDIDATES;
+}
+
 const QUESTION_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     subtes: {
       type: Type.STRING,
+      enum: ['TWK', 'TIU', 'TKP'],
       description: 'TWK, TIU, atau TKP',
     },
     sub_materi: {
@@ -22,7 +35,7 @@ const QUESTION_SCHEMA = {
     referensi: {
       type: Type.STRING,
       description:
-        'Label referensi pola soal & gaya mentor, misal: "📌 Pola CPNS 2018–2024 • Gaya: Privat Al Faiz"',
+        'Label referensi pola soal & gaya mentor, misal: "📌 Modifikasi Pola SKD CPNS • Gaya: Privat Al Faiz"',
     },
     question: {
       type: Type.STRING,
@@ -31,7 +44,12 @@ const QUESTION_SCHEMA = {
     svg_soal: {
       type: Type.STRING,
       description:
-        'Khusus soal Kemampuan Figural: string <svg viewBox="0 0 320 120" ...>...</svg> yang valid. Kosongkan ("") jika bukan soal figural.',
+        'Khusus soal Kemampuan Figural: string <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120">...</svg> yang valid. Kosongkan ("") jika bukan soal figural.',
+    },
+    coretan_verifikasi: {
+      type: Type.STRING,
+      description:
+        'Wajib diisi SINGKAT (2-4 kalimat) SEBELUM menulis options & correctIndex: selesaikan perhitungan/logika/koordinat SVG (TIU), identifikasi kata kunci konsep (TWK), atau petakan gradasi perilaku poin 5 hingga 1 (TKP).',
     },
     options: {
       type: Type.ARRAY,
@@ -41,7 +59,7 @@ const QUESTION_SCHEMA = {
     opsi_svg: {
       type: Type.ARRAY,
       description:
-        'Khusus soal Kemampuan Figural: array 5 string <svg viewBox="0 0 80 80" ...>...</svg> untuk opsi A-E. Kosongkan ([]) jika bukan figural.',
+        'Khusus soal Kemampuan Figural: array tepat 5 string <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">...</svg> untuk opsi A-E. Kosongkan ([]) jika bukan figural.',
       items: { type: Type.STRING },
     },
     correctIndex: {
@@ -51,13 +69,13 @@ const QUESTION_SCHEMA = {
     tkpScores: {
       type: Type.ARRAY,
       description:
-        'Khusus TKP: array tepat 5 integer berisi distribusi poin unik 1..5 untuk opsi A..E (misal [3, 5, 2, 4, 1]). Kosongkan ([]) untuk TWK/TIU.',
+        'Khusus TKP: array tepat 5 integer berisi permutasi unik 1..5 untuk opsi A..E (misal [3, 5, 2, 4, 1]). Kosongkan ([]) untuk TWK/TIU.',
       items: { type: Type.INTEGER },
     },
     pembahasan: {
       type: Type.STRING,
       description:
-        'Pembahasan langkah demi langkah yang jelas, analisis eliminasi pengecoh, serta bagian "Cara Cepat / Trik Pengerjaan:" di akhir.',
+        'Pembahasan langkah demi langkah yang konsisten dengan coretan_verifikasi & correctIndex, analisis eliminasi pengecoh, serta bagian "Cara Cepat / Trik Pengerjaan:" di akhir.',
     },
   },
   required: [
@@ -65,6 +83,7 @@ const QUESTION_SCHEMA = {
     'sub_materi',
     'referensi',
     'question',
+    'coretan_verifikasi',
     'options',
     'correctIndex',
     'pembahasan',
@@ -82,18 +101,156 @@ const BATCH_RESPONSE_SCHEMA = {
   required: ['questions'],
 };
 
-export function sanitizeSvgMarkup(svgStr) {
+export function sanitizeSvgMarkup(svgStr, fallbackViewBox = '') {
   if (!svgStr || typeof svgStr !== 'string') return '';
   const trimmed = svgStr.trim();
-  if (!trimmed.toLowerCase().includes('<svg')) return '';
+  if (!/<svg[\s>]/i.test(trimmed) || !/<\/svg>/i.test(trimmed)) return '';
+
   return trimmed
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+="[^"]*"/gi, '')
-    .replace(/\son\w+='[^']*'/gi, '')
-    .replace(/javascript:/gi, '')
-    .replace(/<svg([^>]*?)>/i, (m, attrs) =>
-      `<svg${attrs.replace(/\s(width|height)=("[^"]*"|'[^']*')/gi, '')}>`
-    );
+    .replace(/<(script|foreignObject|iframe|object|embed)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|foreignObject|iframe|object|embed|image|link|meta)\b[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(?:xlink:)?href\s*=\s*(?:"(?!#)[^"]*"|'(?!#)[^']*'|(?!#)[^\s>]+)/gi, '')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/@import\b[^;]*/gi, '')
+    .replace(/<svg([^>]*?)>/i, (m, attrs) => {
+      let nextAttrs = attrs.replace(
+        /\s(width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
+        ''
+      );
+      if (!/\bxmlns\s*=/i.test(nextAttrs)) {
+        nextAttrs += ' xmlns="http://www.w3.org/2000/svg"';
+      }
+      if (fallbackViewBox && !/\bviewBox\s*=/i.test(nextAttrs)) {
+        nextAttrs += ` viewBox="${fallbackViewBox}"`;
+      }
+      return `<svg${nextAttrs}>`;
+    });
+}
+
+function fixCorruptedLatex(value) {
+  if (typeof value !== 'string' || !value.includes('$')) return value;
+  return value.replace(/\$([^$]+)\$/g, (match, inner) => {
+    const fixed = inner
+      .replace(/\u000Crac/g, '\\frac')
+      .replace(/\u0009imes/g, '\\times')
+      .replace(/\u0009ext/g, '\\text')
+      .replace(/\u0009heta/g, '\\theta')
+      .replace(/\u0008inom/g, '\\binom')
+      .replace(/\u000Dightarrow/g, '\\rightarrow')
+      .replace(/\u000Aeq\b/g, '\\neq')
+      .replace(
+        /\\\\(frac|sqrt|times|div|leq|geq|neq|cdot|pm|pi|text|binom|rightarrow|alpha|beta)\b/g,
+        '\\$1'
+      );
+    return `$${fixed}$`;
+  });
+}
+
+function cleanOptionText(opt, idx) {
+  const fallbackLabels = ['A', 'B', 'C', 'D', 'E'];
+  if (typeof opt !== 'string') return fallbackLabels[idx] || String(idx + 1);
+  const stripped = opt.trim().replace(/^[A-E]\s*[.)]\s+(?=\S)/i, '');
+  return fixCorruptedLatex(stripped || opt.trim() || fallbackLabels[idx]);
+}
+
+function normalizeTkpScores(rawScores, fallbackCorrectIndex = 0) {
+  const safeIdx =
+    typeof fallbackCorrectIndex === 'number' &&
+    fallbackCorrectIndex >= 0 &&
+    fallbackCorrectIndex <= 4
+      ? fallbackCorrectIndex
+      : 0;
+
+  if (Array.isArray(rawScores) && rawScores.length === 5) {
+    const nums = rawScores.map((n) => Math.round(Number(n)));
+    const isValidPermutation =
+      nums.every((n) => Number.isInteger(n) && n >= 1 && n <= 5) &&
+      new Set(nums).size === 5;
+    if (isValidPermutation) return nums;
+
+    // Jika ada angka kembar/di luar 1..5, rapikan menjadi permutasi unik sambil menjaga urutan relatif
+    const indexed = nums.map((val, idx) => ({
+      idx,
+      val: Number.isFinite(val) ? val : 0,
+      isBest: idx === safeIdx,
+    }));
+    indexed.sort((a, b) => {
+      if (a.isBest !== b.isBest) return a.isBest ? -1 : 1;
+      return b.val - a.val;
+    });
+    const repaired = [1, 1, 1, 1, 1];
+    indexed.forEach((item, rank) => {
+      repaired[item.idx] = 5 - rank;
+    });
+    return repaired;
+  }
+
+  const fallback = [];
+  let nextScore = 4;
+  for (let i = 0; i < 5; i++) {
+    fallback.push(i === safeIdx ? 5 : nextScore--);
+  }
+  return fallback;
+}
+
+function summarizeQuestionStem(text) {
+  if (!text || typeof text !== 'string') return '';
+  return text.replace(/\s+/g, ' ').trim().slice(0, 90);
+}
+
+function delay(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('Proses pembuatan soal dibatalkan.'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error('Proses pembuatan soal dibatalkan.'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function shouldRetryError(err) {
+  const status = Number(err?.status || err?.code || 0);
+  if ([400, 401, 403].includes(status)) return false;
+  if ([404, 429, 500, 502, 503, 504].includes(status)) return true;
+
+  const errMsg = String(err?.message || err).toUpperCase();
+  if (
+    errMsg.includes('API_KEY') ||
+    errMsg.includes('API KEY') ||
+    errMsg.includes('INVALID_ARGUMENT') ||
+    errMsg.includes('DIBATALKAN')
+  ) {
+    return false;
+  }
+
+  return (
+    err instanceof SyntaxError ||
+    errMsg.includes('503') ||
+    errMsg.includes('429') ||
+    errMsg.includes('404') ||
+    errMsg.includes('500') ||
+    errMsg.includes('502') ||
+    errMsg.includes('504') ||
+    errMsg.includes('UNAVAILABLE') ||
+    errMsg.includes('NOT_FOUND') ||
+    errMsg.includes('RESOURCE_EXHAUSTED') ||
+    errMsg.includes('OVERLOADED') ||
+    errMsg.includes('DEADLINE_EXCEEDED') ||
+    errMsg.includes('INTERNAL') ||
+    errMsg.includes('FAILED TO FETCH') ||
+    errMsg.includes('RESPONS KOSONG') ||
+    errMsg.includes('TIDAK SESUAI SCHEMA') ||
+    errMsg.includes('FIGURAL TIDAK LENGKAP')
+  );
 }
 
 // Kisi-kisi resmi berdasarkan Ketentuan Seleksi Kompetensi Dasar (jdih.menpan.go.id)
@@ -104,105 +261,157 @@ REFERENSI MATERI RESMI TWK (Tujuan: menilai penguasaan pengetahuan dan kemampuan
 2) Integritas: mengukur kemampuan memahami dan menerapkan nilai-nilai integritas yang tercermin dalam keselarasan antara pikiran, perkataan, sikap, dan tindakan berdasarkan prinsip kejujuran, tanggung jawab, konsistensi, keteguhan moral, serta komitmen terhadap kepentingan bangsa dan negara.
 3) Bela Negara: mengukur kemampuan memahami dan mengaktualisasikan nilai-nilai dasar bela negara melalui kecintaan kepada tanah air, kesadaran berbangsa dan bernegara, kesetiaan kepada Pancasila sebagai ideologi negara, kerelaan berkorban untuk bangsa dan negara, serta kemampuan awal bela negara sesuai dengan peran, tanggung jawab, dan ketentuan peraturan perundang-undangan guna menjaga kedaulatan negara, keutuhan wilayah, dan keselamatan bangsa.
 4) Empat Konsensus Kebangsaan: mengukur kemampuan memahami, menganalisis, dan menerapkan nilai-nilai yang terkandung dalam Pancasila (dasar & ideologi negara), UUD NRI Tahun 1945 (hukum dasar tertulis), NKRI (bentuk negara), serta Bhinneka Tunggal Ika (semboyan persatuan dalam keberagaman) sebagai landasan kehidupan bermasyarakat, berbangsa, dan bernegara.
-5) Bahasa Indonesia: menilai pengetahuan tentang bahasa (kebahasaan) dan kemampuan menggunakan bahasa (berbahasa) Indonesia sebagai bahasa nasional dan bahasa negara dengan baik dan/atau benar untuk memahami, menggunakan, mengevaluasi, dan merefleksi informasi.
+5) Bahasa Indonesia: menilai pengetahuan tentang bahasa (kebahasaan) dan kemampuan menggunakan bahasa (berbahasa) Indonesia sebagai bahasa nasional dan bahasa negara dengan baik dan/atau benar untuk memahami, menggunakan, mengevaluasi, dan merefleksi informasi (variasikan antara ide pokok/simpulan paragraf, kalimat efektif, ejaan & tanda baca EYD V, kata baku, dan konjungsi/koherensi).
 
 KALIBRASI GAYA MENTOR TWK (Dhedy R Ghazaly, Privat Al Faiz, Viracun):
-- WAJIB berbentuk studi kasus implementatif/analitis (JANGAN buat soal hafalan tahun sejarah atau bunyi pasal mentah).
-- Buat opsi pengecoh yang menguji batas tipis antar konsep (misal membedakan cinta tanah air vs nasionalisme vs patriotisme vs bela negara, atau integritas vs profesionalisme).
-- Di pembahasan, jelaskan kata kunci kasus dan alasan mengapa 4 opsi pengecoh salah.`,
+- WAJIB berbentuk studi kasus implementatif/analitis atau wacana singkat (JANGAN buat soal hafalan tahun sejarah atau bunyi pasal mentah).
+- Buat opsi pengecoh yang menguji batas tipis antar konsep (misal cinta tanah air vs nasionalisme vs patriotisme vs bela negara, atau integritas vs profesionalisme).
+- Di pembahasan, sebutkan kata kunci kasus dan alasan konkret mengapa 4 opsi lainnya salah.`,
 
   TIU: `
 REFERENSI MATERI RESMI TIU (Tujuan: menilai penguasaan pengetahuan dan kemampuan mengimplementasikan):
 1) Kemampuan Verbal:
-   a) Silogisme: bernalar secara deduktif dengan menghubungkan premis-premis yang diberikan, untuk menarik satu kesimpulan logis yang pasti benar tanpa menambahkan asumsi di luar batas informasi.
-   b) Penalaran Induktif: mengidentifikasi pola hubungan, tren, atau prinsip umum dari serangkaian informasi yang terpisah untuk merumuskan generalisasi, penjelasan, atau perkiraan yang paling berpeluang benar.
-   c) Analitis: mengurai informasi kompleks, memetakan struktur hubungan antar variabel, serta menyusun atau mengevaluasi kombinasi keputusan yang valid berdasarkan seperangkat syarat dan batasan.
+   a) Silogisme: bernalar deduktif menghubungkan premis (Modus Ponens, Modus Tollens, Silogisme Hipotetis/Disjungtif, ekuivalensi kontraposisi, kuantor Semua-Sebagian) tanpa menambah asumsi di luar informasi soal.
+   b) Penalaran Induktif: mengidentifikasi pola hubungan, tren, atau prinsip umum dari serangkaian informasi terpisah untuk merumuskan generalisasi/perkiraan yang paling berpeluang benar.
+   c) Analitis: mengurai informasi kompleks, memetakan syarat & batasan (urutan posisi, jadwal, penempatan tim) untuk menentukan keputusan yang valid dan tunggal.
 2) Kemampuan Numerik:
-   a) Berhitung: kemampuan hitung sederhana dan manipulasi pecahan/desimal/persen.
-   b) Deret Angka: melihat pola hubungan angka (larik, bertingkat, Fibonacci, operasi kombinasi).
-   c) Perbandingan Kuantitatif: menarik kesimpulan berdasarkan dua atau tiga data kuantitatif (misal hubungan P dan Q, termasuk kasus hubungan tidak dapat ditentukan).
-   d) Soal Cerita: melakukan analisis kuantitatif dari informasi yang diberikan (kecepatan/jarak/waktu, perbandingan senilai/berbalik nilai, aritmetika sosial, peluang/kombinasi).
+   a) Berhitung: hitung cepat, manipulasi pecahan/desimal/persen, eksponen, akar, atau pendekatan nilai.
+   b) Deret Angka: pola larik, bertingkat, Fibonacci, atau operasi kombinasi yang konsisten dan unik.
+   c) Perbandingan Kuantitatif: hubungan P dan Q (wajib uji kasus batas bilangan negatif, nol, dan pecahan jika relevan; pastikan tepat 1 kesimpulan mutlak).
+   d) Soal Cerita: kecepatan/jarak/waktu, perbandingan senilai/berbalik nilai, aritmetika sosial, pekerjaan bersama, peluang/kombinasi.
 3) Kemampuan Figural:
-   a) Serial: melihat pola hubungan dalam bentuk gambar berurutan.
-   b) Analogi: bernalar melalui perbandingan dua gambar yang memiliki hubungan tertentu kemudian menggunakan konsep hubungan tersebut pada situasi lain.
-   c) Penalaran Matriks: memahami pola melalui berbagai perspektif dalam matriks gambar untuk menyelesaikan bagian yang hilang.
+   a) Serial: pola gambar berurutan (rotasi, pencerminan, penambahan/pengurangan elemen, perpindahan posisi, perubahan arsiran).
+   b) Analogi: perbandingan hubungan dua gambar lalu terapkan pada pasangan kedua.
+   c) Penalaran Matriks: pola baris dan kolom pada matriks 3x3 untuk menentukan sel yang hilang.
 
 KALIBRASI GAYA MENTOR TIU (Privat Al Faiz, Sang Tutor, Viracun):
-- Modifikasi struktur soal CPNS 2018–2024 (ubah angka & konteks cerita agar segar namun tingkat kesulitan HOTS tetap sama).
-- Untuk Silogisme gunakan aturan modus tollens / ekuivalensi / kuantor "Semua - Sebagian".
-- Di pembahasan, WAJIB sertakan "Cara Cepat / Trik Pengerjaan:" (misal trik pemisalan angka, eliminasi opsi mustahil, atau rumus cepat).`,
+- Modifikasi struktur soal SKD CPNS (ubah angka & konteks cerita agar segar dengan tingkat kesulitan HOTS).
+- WAJIB hitung ulang di "coretan_verifikasi" sebelum menuliskan "options" dan "correctIndex", dan pastikan HANYA ada 1 jawaban yang secara matematis/logis pasti benar dan tercantum tepat di dalam options.
+- Di pembahasan, WAJIB sertakan "Cara Cepat / Trik Pengerjaan:" (pemisalan angka, eliminasi opsi mustahil, atau rumus cepat).`,
 
   TKP: `
 REFERENSI MATERI RESMI TKP (Tujuan: menilai penguasaan pengetahuan dan kemampuan mengimplementasikan):
-1) Pelayanan Publik: memberikan pelayanan terbaik kepada publik sesuai tugas melalui sikap ramah, respons cekatan, tanpa pamrih, serta upaya memperbaiki kualitas pelayanan secara berkesinambungan.
-2) Jejaring Kerja: membangun dan memelihara kolaborasi internal dan eksternal yang mendorong peran aktif berbagai pihak untuk mencapai tujuan organisasi.
-3) Sosial Budaya: membangun hubungan sosial positif dengan orang lain didasari penghargaan terhadap keragaman latar belakang sosial budaya untuk mewujudkan komunitas sosial harmonis dan terintegrasi.
-4) Adaptasi terhadap Perkembangan TIK: menyesuaikan diri terhadap perkembangan dan perubahan TIK melalui penerimaan serta pemanfaatan TIK secara bijak guna mempermudah penyelesaian tugas dengan tetap mematuhi prinsip-prinsip etis yang relevan.
-5) Profesionalisme: menampilkan keahlian dalam bidangnya, mengedepankan akuntabilitas dan integritas, serta menunjukkan komitmen dalam bekerja dan berkontribusi dalam organisasi.
-6) Anti Radikalisme: berpikir dan bertindak secara bijak, menolak segala bentuk perilaku kekerasan dan/atau pemaksaan kehendak atas keyakinan pribadi (agama, politik, aliran), serta menerima perbedaan ideologi yang tidak bertentangan dengan ideologi bangsa.
+1) Pelayanan Publik: pelayanan terbaik sesuai tugas dengan sikap ramah, cekatan, tanpa pamrih, solutif, serta perbaikan layanan berkesinambungan.
+2) Jejaring Kerja: membangun dan memelihara kolaborasi internal dan eksternal yang mendorong peran aktif berbagai pihak demi tujuan organisasi.
+3) Sosial Budaya: hubungan sosial positif berdasarkan penghargaan terhadap keragaman latar belakang sosial budaya untuk mewujudkan komunitas harmonis dan terintegrasi.
+4) Adaptasi terhadap Perkembangan TIK: menerima dan memanfaatkan TIK secara bijak, efektif, dan tetap mematuhi etika/keamanan data guna mempermudah pekerjaan.
+5) Profesionalisme: menampilkan keahlian, akuntabilitas, integritas, manajemen prioritas, dan komitmen penuh terhadap tugas & organisasi.
+6) Anti Radikalisme: bersikap bijak, menolak kekerasan dan pemaksaan kehendak atas keyakinan pribadi (agama, politik, aliran), serta menghormati perbedaan ideologi yang tidak bertentangan dengan Pancasila/NKRI.
 
 KALIBRASI GAYA MENTOR TKP (Fandi AP, Privat Al Faiz, Viracun):
-- Buat dilema situasional dunia kerja ASN yang realistis di mana kelima opsi terlihat sopan/positif, namun hanya 1 opsi yang mencakup solusi tuntas + sesuai regulasi/etika (poin 5).
-- Di pembahasan, sebutkan indikator kata kunci untuk masing-masing aspek TKP di atas dan rincian kenapa tiap opsi mendapat skor 5, 4, 3, 2, 1.`,
+- Buat dilema situasional dunia kerja ASN yang realistis (kelima opsi terdengar sopan/masuk akal, hindari opsi yang terlalu kasar atau jelas-jelas jahat).
+- Gunakan gradasi perilaku yang jelas:
+  - Poin 5: solutif + tuntas + proaktif/kolaboratif + sesuai SOP/etika.
+  - Poin 4: sesuai SOP/benar namun kurang proaktif atau belum tuntas.
+  - Poin 3: normatif/pasif/cenderung melimpahkan tanggung jawab.
+  - Poin 2: kurang tepat sasaran/terlalu reaktif/kurang koordinasi.
+  - Poin 1: defensif/menghindari tugas/menutup diri terhadap solusi atau melanggar etika ringan.
+- Di pembahasan, sebutkan indikator kata kunci aspek TKP dan alasan rincian skor 5, 4, 3, 2, 1 untuk tiap opsi.`,
 };
 
-function buildSubtesPrompt({ subtes, subMateri, count, includeFigural = false }) {
+function buildSubtesPrompt({
+  subtes,
+  subMateri,
+  count,
+  includeFigural = false,
+  figuralOnly = false,
+  avoidTopics = [],
+}) {
   const syllabusList = SKD_CURRICULUM[subtes] || [];
   const mentors = CPNS_MENTORS[subtes] || ['Privat Al Faiz', 'Viracun'];
   const blueprintText = OFFICIAL_SKD_BLUEPRINT[subtes] || '';
 
-  const subMateriInstruction =
-    subMateri && subMateri !== 'ALL'
-      ? `Fokus KHUSUS pada sub-materi: "${subMateri}".`
-      : `Sebar soal secara merata mencakup seluruh cakupan sub-materi resmi ${subtes}${
-          syllabusList.length ? ` (${syllabusList.map((s) => s.label).join(', ')})` : ''
-        }.`;
+  let subMateriInstruction = '';
+  if (subMateri && subMateri !== 'ALL') {
+    subMateriInstruction = `Fokus KHUSUS pada sub-materi: "${subMateri}".`;
+  } else if (subtes === 'TIU' && !includeFigural && !figuralOnly) {
+    subMateriInstruction =
+      'Sebar soal secara merata pada Kemampuan Verbal dan Kemampuan Numerik (jangan masukkan soal Figural pada batch ini).';
+  } else {
+    subMateriInstruction = `Sebar soal secara merata mencakup seluruh cakupan sub-materi resmi ${subtes}${
+      syllabusList.length ? ` (${syllabusList.map((s) => s?.label).filter(Boolean).join(', ')})` : ''
+    }.`;
+  }
 
   let formatRules = '';
   if (subtes === 'TWK') {
     formatRules = `- Isi tkpScores dengan [], svg_soal dengan "", dan opsi_svg dengan [].`;
   } else if (subtes === 'TIU') {
-    formatRules = `
-- ${
-      includeFigural
-        ? 'Sertakan 2–3 soal Kemampuan Figural (Serial / Analogi / Penalaran Matriks) dan sisanya Kemampuan Verbal & Numerik.'
-        : 'Jika sub-materi yang dipilih adalah Figural, buat soal Kemampuan Figural; jika bukan, isi svg_soal dengan "" dan opsi_svg dengan [].'
+    const svgSpecs = `
+- Aturan SVG untuk SETIAP soal Kemampuan Figural:
+  - WAJIB isi "svg_soal" dengan string SVG valid ber-atribut xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" dan penutup </svg>.
+  - Untuk Serial/Analogi: gambar 3-4 panel persegi sejajar rapi dengan garis tepi tipis dan panel terakhir berisi tanda "?". Untuk Matriks: gambar grid 3x3 rapi dan pusatkan di viewBox="0 0 320 120" dengan satu sel berisi "?".
+  - Gunakan hanya bentuk geometris jelas (circle, rect, polygon, line, path) dengan palet kontras (#1B4D3E, #802913, #191D18, #E5E7EB, none). Jangan gunakan <image>, <script>, <use>, href, atau atribut event on*.
+  - WAJIB isi "opsi_svg" dengan tepat 5 string SVG valid ber-atribut xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" (1 panel per opsi A-E) dan isi "options" dengan ["Gambar A", "Gambar B", "Gambar C", "Gambar D", "Gambar E"].
+  - Pastikan di "coretan_verifikasi" kamu mendeskripsikan aturan rotasi/jumlah sisi/arsiran tiap opsi sehingga tepat 1 opsi benar dan 4 opsi pengecoh berbeda secara jelas.`;
+
+    if (figuralOnly) {
+      formatRules = `- WAJIB buat SEMUA (${count} soal) bertipe Kemampuan Figural (bagi merata antara Serial, Analogi, dan Penalaran Matriks).${svgSpecs}\n- Isi tkpScores dengan [].`;
+    } else if (includeFigural) {
+      const figuralTarget = Math.max(1, Math.min(3, Math.round(count * 0.25)));
+      formatRules = `- Sertakan tepat ${figuralTarget} soal Kemampuan Figural (Serial / Analogi / Penalaran Matriks) dan sisanya (${count - figuralTarget} soal) Kemampuan Verbal & Numerik.\n- Untuk soal non-figural: isi svg_soal dengan "" dan opsi_svg dengan [].${svgSpecs}\n- Isi tkpScores dengan [].`;
+    } else {
+      formatRules = `- Batch ini KHUSUS non-figural: isi svg_soal dengan "" dan opsi_svg dengan [].\n- Isi tkpScores dengan [].`;
     }
-- Untuk setiap soal Kemampuan Figural:
-  * WAJIB isi "svg_soal" dengan string SVG valid ber-atribut viewBox="0 0 320 120" menggunakan bentuk geometris kontras (circle, rect, polygon, line, path, rotasi/arsiran dengan warna #1B4D3E, #802913, #191D18, none).
-  * WAJIB isi "opsi_svg" dengan array tepat 5 string SVG valid ber-atribut viewBox="0 0 80 80" untuk opsi A–E, dan isi "options" dengan ["Gambar A", "Gambar B", "Gambar C", "Gambar D", "Gambar E"].
-- Isi tkpScores dengan [].`;
   } else if (subtes === 'TKP') {
     formatRules = `
-- WAJIB isi "tkpScores" dengan array tepat 5 angka unik (permutasi dari [1, 2, 3, 4, 5]), dan "correctIndex" adalah indeks opsi bernilai 5.
+- WAJIB isi "tkpScores" dengan tepat 5 angka unik (permutasi dari [1, 2, 3, 4, 5]), dan "correctIndex" HARUS indeks opsi bernilai 5.
 - Isi svg_soal dengan "" dan opsi_svg dengan [].`;
   }
 
-  return `Anda adalah tim penyusun soal resmi SKD CPNS BKN tingkat HOTS & tentor bimbingan CPNS (${mentors.join(', ')}).
+  const avoidSection =
+    avoidTopics.length > 0
+      ? `\nHINDARI DUPLIKASI KONTEKS/KASUS/ANGKA dengan soal yang sudah dibuat sebelumnya:\n${avoidTopics
+          .slice(-15)
+          .map((t, i) => `- ${i + 1}. ${t}`)
+          .join('\n')}\n`
+      : '';
+
+  return `Anda adalah tim penyusun soal latihan SKD CPNS tingkat HOTS & tentor bimbingan CPNS (${mentors.join(', ')}).
 Buat tepat ${count} soal untuk subtes ${subtes}.
 ${subMateriInstruction}
-
+${avoidSection}
 ${blueprintText}
 
-ATURAN FORMAT OUTPUT:
+ATURAN FORMAT & ANTI-BIAS:
 ${formatRules}
 1. Semua teks menggunakan Bahasa Indonesia baku sesuai EYD V.
-2. Pada field "referensi", tulis asal pola soal & gaya tentor, contoh: "📌 Modifikasi CPNS 2019 • Gaya: Privat Al Faiz", "📌 Pola CPNS 2021 • Gaya: Dhedy R Ghazaly", "📌 Pola CPNS 2024 • Gaya: Fandi AP", atau "📌 Pola CPNS 2023 • Gaya: Sang Tutor".
-3. Pada field "pembahasan", jelaskan analisis jawaban langkah demi langkah lalu akhiri dengan baris baru: "Cara Cepat / Trik Pengerjaan: ...".
-4. Kembalikan tepat ${count} soal dalam format JSON valid sesuai schema.
-5. NOTASI MATEMATIKA: tulis semua rumus/simbol (pecahan, akar, pangkat, ×, ÷, persamaan) dalam LaTeX
-   yang dibungkus tanda dolar. Contoh hasil akhir yang dibaca pengguna: $\\frac{3}{8}$, $\\sqrt{112}$, $2024^{2}$, $12 \\times 5$.
-   Karena output berupa JSON string, setiap backslash LaTeX harus ditulis ganda di dalam JSON
-   (contoh nilai field: "Hitung $\\\\frac{3}{8} \\\\times 16$").
-   Berlaku untuk field question, options, dan pembahasan. Teks biasa jangan dibungkus $.`;
+2. Pada field "referensi", tulis asal pola modifikasi & gaya tentor, contoh: "📌 Modifikasi Pola SKD CPNS • Gaya: Privat Al Faiz", "📌 Simulasi HOTS SKD 2026 • Gaya: Dhedy R Ghazaly", "📌 Modifikasi Pola SKD CPNS • Gaya: Fandi AP", atau "📌 Simulasi HOTS SKD 2026 • Gaya: Sang Tutor".
+3. Sebar posisi "correctIndex" secara merata di seluruh indeks 0, 1, 2, 3, 4 (hindari menumpuk jawaban benar di A/B/C saja). Samakan rata-rata panjang kalimat dan tingkat detail opsi A–E agar jawaban benar tidak mudah ditebak. DILARANG membuat opsi seperti "Semua jawaban benar", "Semua salah", atau "A dan B benar".
+4. Pada field "coretan_verifikasi", tulis verifikasi singkat SEBELUM menyusun options/correctIndex.
+5. Pada field "pembahasan", pastikan konsisten 100% dengan "options" dan "correctIndex" (sebut isi opsi agar tidak rancu), lalu akhiri dengan baris baru: "Cara Cepat / Trik Pengerjaan: ...".
+6. Kembalikan tepat ${count} soal dalam format JSON valid sesuai schema.
+7. NOTASI MATEMATIKA: tulis semua rumus/simbol (pecahan, akar, pangkat, ×, ÷, persamaan) dalam LaTeX yang dibungkus tanda dolar, contoh hasil akhir yang dibaca pengguna: $\\frac{3}{8}$, $\\sqrt{112}$, $2024^{2}$, $12 \\times 5$. Di dalam JSON string pastikan backslash ter-escape benar menjadi satu perintah LaTeX saat di-parse (contoh nilai JSON: "Hitung $\\\\frac{3}{8} \\\\times 16$"). Berlaku untuk field question, options, dan pembahasan. Teks biasa jangan dibungkus $.`;
 }
 
-async function generateBatch({ ai, subtes, subMateri, count, includeFigural }) {
-  const prompt = buildSubtesPrompt({ subtes, subMateri, count, includeFigural });
+async function generateBatch({
+  ai,
+  subtes,
+  subMateri,
+  count,
+  includeFigural = false,
+  figuralOnly = false,
+  avoidTopics = [],
+  signal,
+}) {
+  const prompt = buildSubtesPrompt({
+    subtes,
+    subMateri,
+    count,
+    includeFigural,
+    figuralOnly,
+    avoidTopics,
+  });
+  const modelOrder = getModelOrder(subtes);
+  const temperature = subtes === 'TIU' ? 0.35 : 0.7;
   const maxRounds = 2;
+  let lastError = null;
 
   for (let round = 1; round <= maxRounds; round++) {
-    for (const modelName of MODEL_CANDIDATES) {
+    for (const modelName of modelOrder) {
+      if (signal?.aborted) {
+        throw new Error('Proses pembuatan soal dibatalkan.');
+      }
       try {
         const response = await ai.models.generateContent({
           model: modelName,
@@ -210,89 +419,164 @@ async function generateBatch({ ai, subtes, subMateri, count, includeFigural }) {
           config: {
             responseMimeType: 'application/json',
             responseSchema: BATCH_RESPONSE_SCHEMA,
-            temperature: 0.75,
+            temperature,
           },
         });
 
         const rawText = response.text;
-        if (!rawText) throw new Error(`Respons kosong dari ${modelName} pada batch ${subtes}.`);
+        if (!rawText) {
+          throw new Error(`Respons kosong dari ${modelName} pada batch ${subtes}.`);
+        }
+
         const parsed = JSON.parse(rawText);
         if (!Array.isArray(parsed?.questions) || parsed.questions.length === 0) {
           throw new Error(`Format soal ${subtes} tidak sesuai schema.`);
         }
 
-        return parsed.questions.map((q, idx) => {
+        const normalizedItems = [];
+        for (let idx = 0; idx < parsed.questions.length; idx++) {
+          const q = parsed.questions[idx];
+          if (!q || typeof q.question !== 'string' || !q.question.trim()) continue;
+          if (!Array.isArray(q.options) || q.options.length !== 5) continue;
+
           const normalizedSubtes = ['TWK', 'TIU', 'TKP'].includes(q.subtes) ? q.subtes : subtes;
-          const tkpScores =
-            normalizedSubtes === 'TKP' && Array.isArray(q.tkpScores) && q.tkpScores.length === 5
-              ? q.tkpScores.map((n) => Math.min(5, Math.max(1, Number(n) || 1)))
-              : undefined;
+          const cleanedOptions = q.options.slice(0, 5).map(cleanOptionText);
 
           let correctIdx =
             typeof q.correctIndex === 'number' && q.correctIndex >= 0 && q.correctIndex <= 4
               ? q.correctIndex
               : 0;
-          if (tkpScores) {
-            const maxVal = Math.max(...tkpScores);
-            correctIdx = tkpScores.indexOf(maxVal);
+
+          let tkpScores;
+          if (normalizedSubtes === 'TKP') {
+            tkpScores = normalizeTkpScores(q.tkpScores, correctIdx);
+            correctIdx = tkpScores.indexOf(5);
           }
 
-          const cleanSvgSoal = sanitizeSvgMarkup(q.svg_soal);
+          const cleanSvgSoal = sanitizeSvgMarkup(q.svg_soal, '0 0 320 120');
           const cleanOpsiSvg = Array.isArray(q.opsi_svg)
-            ? q.opsi_svg.slice(0, 5).map(sanitizeSvgMarkup)
+            ? q.opsi_svg.slice(0, 5).map((svg) => sanitizeSvgMarkup(svg, '0 0 80 80'))
             : [];
+          const hasCompleteFigural =
+            Boolean(cleanSvgSoal) &&
+            cleanOpsiSvg.length === 5 &&
+            cleanOpsiSvg.every(Boolean);
 
-          return {
+          const looksLikeFigural =
+            figuralOnly ||
+            Boolean(q.svg_soal?.trim()) ||
+            cleanedOptions.every((opt) => /^Gambar\s+[A-E]$/i.test(opt));
+
+          if (looksLikeFigural && !hasCompleteFigural) {
+            // Lewati soal figural yang SVG-nya terpotong/tidak lengkap agar tidak memunculkan soal buntu
+            continue;
+          }
+
+          const cleanQuestion = fixCorruptedLatex(q.question.trim());
+          const cleanPembahasan = fixCorruptedLatex(
+            (q.pembahasan || 'Pembahasan belum tersedia.').trim()
+          );
+
+          normalizedItems.push({
             id: `${normalizedSubtes.toLowerCase()}-${Date.now()}-${Math.random()
               .toString(36)
               .slice(2, 6)}-${idx}`,
             subtes: normalizedSubtes,
             category: normalizedSubtes,
-            sub_materi: q.sub_materi || subMateri || normalizedSubtes,
+            sub_materi:
+              q.sub_materi || (subMateri && subMateri !== 'ALL' ? subMateri : normalizedSubtes),
             referensi:
               q.referensi ||
-              `📌 Pola CPNS 2024 • Gaya: ${CPNS_MENTORS[normalizedSubtes]?.[0] || 'Privat Al Faiz'}`,
-            question: q.question,
-            svg_soal: cleanSvgSoal,
-            options: Array.isArray(q.options) ? q.options.slice(0, 5) : ['A', 'B', 'C', 'D', 'E'],
-            opsi_svg: cleanOpsiSvg.length === 5 && cleanOpsiSvg.every(Boolean) ? cleanOpsiSvg : [],
+              `📌 Modifikasi Pola SKD CPNS • Gaya: ${CPNS_MENTORS[normalizedSubtes]?.[0] || 'Privat Al Faiz'}`,
+            question: cleanQuestion,
+            svg_soal: hasCompleteFigural ? cleanSvgSoal : '',
+            options: cleanedOptions,
+            opsi_svg: hasCompleteFigural ? cleanOpsiSvg : [],
             correctIndex: correctIdx,
             tkpScores,
-            pembahasan: q.pembahasan || 'Pembahasan belum tersedia.',
-            explanation: q.pembahasan || 'Pembahasan belum tersedia.',
-          };
-        });
-      } catch (err) {
-        const errMsg = String(err?.message || err);
-        const canFallback =
-          errMsg.includes('503') ||
-          errMsg.includes('429') ||
-          errMsg.includes('404') ||
-          errMsg.includes('UNAVAILABLE') ||
-          errMsg.includes('NOT_FOUND');
+            pembahasan: cleanPembahasan,
+            explanation: cleanPembahasan,
+          });
+        }
 
-        if (!canFallback) {
+        if (normalizedItems.length === 0) {
+          throw new Error(
+            figuralOnly
+              ? `SVG figural tidak lengkap dari ${modelName}.`
+              : `Format soal ${subtes} tidak sesuai schema.`
+          );
+        }
+
+        return normalizedItems.slice(0, count);
+      } catch (err) {
+        lastError = err;
+        if (!shouldRetryError(err)) {
           throw err;
         }
       }
     }
 
     if (round < maxRounds) {
-      await new Promise((resolve) => setTimeout(resolve, 4000));
+      const backoffMs = 2500 * round + Math.floor(Math.random() * 1000);
+      await delay(backoffMs, signal);
     }
   }
 
   throw new Error(
-    'Server Gemini sedang mengalami lonjakan trafik (503) di semua model. Tunggu sekitar 1 menit lalu coba klik Generate kembali.'
+    `Server Gemini gagal merespons di semua model (${String(
+      lastError?.message || '503/trafik tinggi'
+    )}). Tunggu sekitar 1 menit lalu coba klik Generate kembali.`
   );
 }
 
+async function fetchBatchWithTopUp({
+  ai,
+  subtes,
+  subMateri,
+  count,
+  includeFigural = false,
+  figuralOnly = false,
+  avoidTopics = [],
+  signal,
+}) {
+  const collected = [];
+  const localAvoid = [...avoidTopics];
+
+  for (let attempt = 0; attempt < 2 && collected.length < count; attempt++) {
+    const needed = count - collected.length;
+    const batch = await generateBatch({
+      ai,
+      subtes,
+      subMateri,
+      count: needed,
+      includeFigural: includeFigural && attempt === 0,
+      figuralOnly,
+      avoidTopics: localAvoid,
+      signal,
+    });
+
+    for (const item of batch) {
+      if (collected.length >= count) break;
+      collected.push(item);
+      localAvoid.push(summarizeQuestionStem(item.question));
+    }
+
+    if (collected.length < count && attempt === 0) {
+      await delay(800, signal);
+    }
+  }
+
+  return collected;
+}
+
 function validateApiKey(apiKey) {
-  if (!apiKey) {
+  const trimmed = typeof apiKey === 'string' ? apiKey.trim() : '';
+  if (!trimmed) {
     throw new Error(
       'Gemini API Key belum diatur. Tambahkan VITE_GEMINI_API_KEY di file .env atau masukkan lewat menu Pengaturan.'
     );
   }
+  return trimmed;
 }
 
 export async function generateSubtesDrill({
@@ -301,29 +585,40 @@ export async function generateSubtesDrill({
   subMateri = 'ALL',
   count = 10,
   onProgress,
+  signal,
 }) {
-  validateApiKey(apiKey);
-  const ai = new GoogleGenAI({ apiKey });
-  const isFiguralSelected =
-    subtes === 'TIU' && (subMateri === 'ALL' || subMateri.toLowerCase().includes('figural'));
+  const safeKey = validateApiKey(apiKey);
+  const ai = new GoogleGenAI({ apiKey: safeKey });
+  const safeCount = Math.max(1, Number(count) || 10);
 
-  if (count <= 10) {
+  const subMateriLower = (subMateri || '').toLowerCase();
+  const isFiguralOnly =
+    subtes === 'TIU' &&
+    subMateri !== 'ALL' &&
+    subMateriLower.includes('figural') &&
+    !subMateriLower.includes('verbal') &&
+    !subMateriLower.includes('numerik');
+  const isFiguralMixed = subtes === 'TIU' && subMateri === 'ALL';
+
+  if (safeCount <= 10) {
     onProgress?.({
-      stageLabel: `Menyusun ${count} soal ${subtes} sesuai ketentuan SKD...`,
+      stageLabel: `Menyusun ${safeCount} soal ${subtes} sesuai ketentuan SKD...`,
       generatedCount: 0,
-      totalCount: count,
+      totalCount: safeCount,
     });
-    const questions = await generateBatch({
+    const questions = await fetchBatchWithTopUp({
       ai,
       subtes,
       subMateri,
-      count,
-      includeFigural: isFiguralSelected,
+      count: safeCount,
+      includeFigural: isFiguralMixed,
+      figuralOnly: isFiguralOnly,
+      signal,
     });
     onProgress?.({
       stageLabel: 'Selesai menyusun soal!',
       generatedCount: questions.length,
-      totalCount: count,
+      totalCount: safeCount,
     });
     return {
       title: `Latihan ${subtes}${subMateri !== 'ALL' ? ` — ${subMateri}` : ''} (${questions.length} Soal)`,
@@ -333,7 +628,7 @@ export async function generateSubtesDrill({
 
   // Pecah menjadi batch max 10 soal agar respons cepat dan minim error 503
   const batchSizes = [];
-  let remaining = count;
+  let remaining = safeCount;
   while (remaining > 0) {
     const chunk = Math.min(10, remaining);
     batchSizes.push(chunk);
@@ -342,17 +637,25 @@ export async function generateSubtesDrill({
 
   const allQuestions = [];
   for (let i = 0; i < batchSizes.length; i++) {
+    if (i > 0) {
+      await delay(1000, signal);
+    }
     onProgress?.({
-      stageLabel: `Menyusun ${subtes} bagian ${i + 1}/${batchSizes.length} (${allQuestions.length}/${count} soal)...`,
+      stageLabel: `Menyusun ${subtes} bagian ${i + 1}/${batchSizes.length} (${allQuestions.length}/${safeCount} soal)...`,
       generatedCount: allQuestions.length,
-      totalCount: count,
+      totalCount: safeCount,
+      currentBatch: i + 1,
+      totalBatches: batchSizes.length,
     });
-    const batch = await generateBatch({
+    const batch = await fetchBatchWithTopUp({
       ai,
       subtes,
       subMateri,
       count: batchSizes[i],
-      includeFigural: isFiguralSelected && i === batchSizes.length - 1,
+      includeFigural: isFiguralMixed && i === batchSizes.length - 1,
+      figuralOnly: isFiguralOnly,
+      avoidTopics: allQuestions.map((q) => summarizeQuestionStem(q.question)),
+      signal,
     });
     allQuestions.push(...batch);
   }
@@ -360,7 +663,9 @@ export async function generateSubtesDrill({
   onProgress?.({
     stageLabel: 'Selesai menyusun soal!',
     generatedCount: allQuestions.length,
-    totalCount: count,
+    totalCount: safeCount,
+    currentBatch: batchSizes.length,
+    totalBatches: batchSizes.length,
   });
 
   return {
@@ -369,44 +674,161 @@ export async function generateSubtesDrill({
   };
 }
 
-export async function generateTryoutAkbar110({ apiKey, onProgress }) {
-  validateApiKey(apiKey);
-  const ai = new GoogleGenAI({ apiKey });
+export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
+  const safeKey = validateApiKey(apiKey);
+  const ai = new GoogleGenAI({ apiKey: safeKey });
 
-  // 30 TWK + 35 TIU + 45 TKP = 110 Soal dipecah menjadi 10 batch ringan (10-12 soal/batch)
+  // 30 TWK + 35 TIU + 45 TKP = 110 Soal (13 batch ringan & merata per sub-materi resmi)
   const plan = [
-    { subtes: 'TWK', subMateri: 'ALL', count: 10, includeFigural: false, label: 'Menyusun TWK (1/3 — Nasionalisme & Integritas)...' },
-    { subtes: 'TWK', subMateri: 'ALL', count: 10, includeFigural: false, label: 'Menyusun TWK (2/3 — Bela Negara & 4 Konsensus)...' },
-    { subtes: 'TWK', subMateri: 'ALL', count: 10, includeFigural: false, label: 'Menyusun TWK (3/3 — Bahasa Indonesia & Kasus)...' },
-    { subtes: 'TIU', subMateri: 'Kemampuan Verbal (Silogisme, Induktif, Analitis)', count: 12, includeFigural: false, label: 'Menyusun TIU Verbal (1/3)...' },
-    { subtes: 'TIU', subMateri: 'Kemampuan Numerik (Berhitung, Deret, Perbandingan, Cerita)', count: 12, includeFigural: false, label: 'Menyusun TIU Numerik (2/3)...' },
-    { subtes: 'TIU', subMateri: 'Kemampuan Numerik & Kemampuan Figural (Serial, Analogi, Matriks)', count: 11, includeFigural: true, label: 'Menyusun TIU Numerik & Figural SVG (3/3)...' },
-    { subtes: 'TKP', subMateri: 'Pelayanan Publik & Jejaring Kerja', count: 12, includeFigural: false, label: 'Menyusun TKP (1/4 — Pelayanan Publik & Jejaring)...' },
-    { subtes: 'TKP', subMateri: 'Sosial Budaya & Adaptasi TIK', count: 11, includeFigural: false, label: 'Menyusun TKP (2/4 — Sosial Budaya & TIK)...' },
-    { subtes: 'TKP', subMateri: 'Profesionalisme', count: 11, includeFigural: false, label: 'Menyusun TKP (3/4 — Profesionalisme)...' },
-    { subtes: 'TKP', subMateri: 'Anti Radikalisme', count: 11, includeFigural: false, label: 'Menyusun TKP (4/4 — Anti Radikalisme)...' },
+    {
+      subtes: 'TWK',
+      subMateri: 'Nasionalisme (5 soal) dan Integritas (5 soal)',
+      count: 10,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TWK (1/3 — Nasionalisme & Integritas)...',
+    },
+    {
+      subtes: 'TWK',
+      subMateri: 'Bela Negara (5 soal) dan Empat Konsensus Kebangsaan (5 soal)',
+      count: 10,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TWK (2/3 — Bela Negara & 4 Konsensus)...',
+    },
+    {
+      subtes: 'TWK',
+      subMateri:
+        'Bahasa Indonesia (6 soal) dan studi kasus gabungan TWK: Nasionalisme, Integritas, Bela Negara, Empat Konsensus (4 soal)',
+      count: 10,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TWK (3/3 — Bahasa Indonesia & Kasus)...',
+    },
+    {
+      subtes: 'TIU',
+      subMateri:
+        'Kemampuan Verbal: Silogisme (4 soal), Penalaran Induktif (3 soal), dan Analitis (4 soal)',
+      count: 11,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TIU Verbal (1/4)...',
+    },
+    {
+      subtes: 'TIU',
+      subMateri: 'Kemampuan Numerik: Berhitung (4 soal) dan Deret Angka (5 soal)',
+      count: 9,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TIU Numerik — Berhitung & Deret (2/4)...',
+    },
+    {
+      subtes: 'TIU',
+      subMateri:
+        'Kemampuan Numerik: Perbandingan Kuantitatif (4 soal) dan Soal Cerita (5 soal)',
+      count: 9,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TIU Numerik — Perbandingan & Cerita (3/4)...',
+    },
+    {
+      subtes: 'TIU',
+      subMateri:
+        'Kemampuan Figural: Serial (2 soal), Analogi (2 soal), dan Penalaran Matriks (2 soal)',
+      count: 6,
+      includeFigural: true,
+      figuralOnly: true,
+      label: 'Menyusun TIU Figural SVG (4/4)...',
+    },
+    {
+      subtes: 'TKP',
+      subMateri: 'Pelayanan Publik',
+      count: 8,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TKP (1/6 — Pelayanan Publik)...',
+    },
+    {
+      subtes: 'TKP',
+      subMateri: 'Jejaring Kerja',
+      count: 8,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TKP (2/6 — Jejaring Kerja)...',
+    },
+    {
+      subtes: 'TKP',
+      subMateri: 'Sosial Budaya',
+      count: 7,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TKP (3/6 — Sosial Budaya)...',
+    },
+    {
+      subtes: 'TKP',
+      subMateri: 'Adaptasi terhadap Perkembangan TIK',
+      count: 7,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TKP (4/6 — Adaptasi TIK)...',
+    },
+    {
+      subtes: 'TKP',
+      subMateri: 'Profesionalisme',
+      count: 8,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TKP (5/6 — Profesionalisme)...',
+    },
+    {
+      subtes: 'TKP',
+      subMateri: 'Anti Radikalisme',
+      count: 7,
+      includeFigural: false,
+      figuralOnly: false,
+      label: 'Menyusun TKP (6/6 — Anti Radikalisme)...',
+    },
   ];
 
   const allQuestions = [];
   const totalCount = 110;
 
-  for (let i = 0; i < plan.length; i++) {
-    const step = plan[i];
-    onProgress?.({
-      stageLabel: step.label,
-      generatedCount: allQuestions.length,
-      totalCount,
-      currentBatch: i + 1,
-      totalBatches: plan.length,
-    });
-    const batch = await generateBatch({
-      ai,
-      subtes: step.subtes,
-      subMateri: step.subMateri,
-      count: step.count,
-      includeFigural: step.includeFigural,
-    });
-    allQuestions.push(...batch);
+  try {
+    for (let i = 0; i < plan.length; i++) {
+      if (i > 0) {
+        await delay(1000, signal);
+      }
+      const step = plan[i];
+      onProgress?.({
+        stageLabel: step.label,
+        generatedCount: allQuestions.length,
+        totalCount,
+        currentBatch: i + 1,
+        totalBatches: plan.length,
+      });
+
+      const avoidTopics = allQuestions
+        .filter((q) => q.subtes === step.subtes)
+        .map((q) => summarizeQuestionStem(q.question));
+
+      const batch = await fetchBatchWithTopUp({
+        ai,
+        subtes: step.subtes,
+        subMateri: step.subMateri,
+        count: step.count,
+        includeFigural: step.includeFigural,
+        figuralOnly: step.figuralOnly,
+        avoidTopics,
+        signal,
+      });
+      allQuestions.push(...batch);
+    }
+  } catch (err) {
+    // Lampirkan progres sementara jika gagal di tengah jalan tanpa merusak perilaku throw
+    if (err && typeof err === 'object') {
+      err.partialQuestions = allQuestions;
+    }
+    throw err;
   }
 
   onProgress?.({
