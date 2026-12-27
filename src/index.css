@@ -866,3 +866,105 @@ html.dark .cpns-tabbar-inner {
 }
 
 .eval-option-row.is-svg > div:first-child { flex-direction: column; }
+
+/* Koreksi posisi garis batas 311: (311 / 550) * 110px = 62.2px */
+.threshold-line { bottom: 62px; }
+.threshold-label { bottom: 67px; }
+
+/* Scroll horizontal di layar HP agar 118 sel tidak terhimpit */
+.ribbon-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.ribbon-inner {
+  min-width: 720px;
+}
+
+/* Ruang tanggal di bawah batang Try Out */
+.tryout-band.has-dates {
+  margin-bottom: 24px;
+}
+.tryout-date {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--grey);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Sel freeze (streak dibekukan) */
+.day-cell.frozen,
+.day-cell-legend-frozen {
+  background-color: var(--ground);
+  border: 1.5px dashed var(--ink);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 3px,
+    var(--step-2) 3px,
+    var(--step-2) 5px
+  );
+}
+.day-cell.today.finish {
+  height: 36px;
+  background: var(--lime);
+  border: 2.5px solid var(--ink);
+}
+
+/* Ruler penanda 5 / 10 hari & hari ini */
+.ribbon-ruler {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(118, minmax(0, 1fr));
+  gap: 2.5px;
+  height: 28px;
+  width: 100%;
+}
+.ruler-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ruler-tick {
+  width: 1px;
+  background: var(--grey);
+}
+.ruler-tick.minor { height: 4px; opacity: 0.6; }
+.ruler-tick.major { height: 8px; background: var(--ink); }
+.ruler-tick.today { height: 9px; width: 2px; background: var(--ink); }
+.ruler-label {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--grey);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ruler-label.today {
+  font-weight: 700;
+  background: var(--lime);
+  color: #0F1A12;
+  padding: 1px 5px;
+  border-radius: 3px;
+  top: 9px;
+  z-index: 2;
+}
+
+/* Fix specificity tombol "Tandai ragu" di SkdExamMode */
+.cpns-flag-btn.active {
+  background: var(--ink);
+  color: var(--ground);
+  border-color: var(--ink);
+}
+.cpns-flag-btn.active:hover {
+  background: var(--ink);
+  opacity: 0.9;
+}

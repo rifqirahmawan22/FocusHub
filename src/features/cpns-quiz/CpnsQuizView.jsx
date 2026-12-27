@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { db } from '../../db/database';
+import { db, recordStreakActivity } from '../../db/database';
+import { formatShortDateId } from '../../utils/dateUtils';
 import {
   SKD_CURRICULUM,
   SKD_RULES,
@@ -37,19 +38,24 @@ export default function CpnsQuizView({
 
   // Generation state
   const [isGenerating, setIsGenerating] = useState(false);
+  const [genMode, setGenMode] = useState(null); // 'drill' | 'tryout' | null
   const [genProgress, setGenProgress] = useState(null);
+  const [displayPct, setDisplayPct] = useState(0);
   const [genError, setGenError] = useState(null);
+  const [partialResult, setPartialResult] = useState(null);
 
   // Active session state
   const [sessionMeta, setSessionMeta] = useState(null);
   const [evaluationData, setEvaluationData] = useState(null);
   const [sessionError, setSessionError] = useState(null);
   const mountedRef = useRef(true);
+  const abortRef = useRef(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      abortRef.current?.abort();
     };
   }, []);
 
@@ -68,6 +74,31 @@ export default function CpnsQuizView({
   useEffect(() => {
     setSubMateri('ALL');
   }, [subtes]);
+
+  // Ticker halus: persenan terus naik selama batch Gemini berlangsung
+  useEffect(() => {
+    if (!isGenerating || !genProgress) return undefined;
+    if ((genProgress.percent || 0) >= 100) return undefined;
+    const ceiling = Math.max(0, (genProgress.batchEndPct ?? 90) - 4);
+
+    const id = setInterval(() => {
+      setDisplayPct((prev) => {
+        if (prev >= ceiling) return prev;
+        const step = Math.max(1, Math.ceil((ceiling - prev) * 0.12));
+        return Math.min(ceiling, prev + step);
+      });
+    }, 450);
+    return () => clearInterval(id);
+  }, [isGenerating, genProgress]);
+
+  const handleCancelGenerate = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsGenerating(false);
+    setGenMode(null);
+    setGenProgress(null);
+    setDisplayPct(0);
+  };
 
   const startSession = useCallback(
     ({ mode, title, questions, durationSeconds = 0, perQuestionSeconds = 0 }) => {
@@ -90,6 +121,27 @@ export default function CpnsQuizView({
       return true;
     },
     []
+  );
+
+  const finishToExam = useCallback(
+    async (sessionPayload) => {
+      setDisplayPct(100);
+      setGenProgress((p) => ({
+        ...(p || {}),
+        stageLabel: 'Soal siap! Membuka layar ujian CAT...',
+        percent: 100,
+        generatedCount: sessionPayload.questions.length,
+        totalCount: sessionPayload.questions.length,
+      }));
+      await new Promise((r) => setTimeout(r, 500));
+      if (!mountedRef.current) return;
+      setIsGenerating(false);
+      setGenMode(null);
+      setGenProgress(null);
+      setDisplayPct(0);
+      startSession(sessionPayload);
+    },
+    [startSession]
   );
 
   useEffect(() => {
@@ -143,6 +195,9 @@ export default function CpnsQuizView({
           questionsJson: JSON.stringify(sessionMeta.questions),
           userAnswersJson: JSON.stringify(userAnswers),
         });
+        await recordStreakActivity({
+          source: sessionMeta.mode === 'tryout' ? 'tryout' : 'quiz',
+        });
       } catch (err) {
         console.error('Gagal menyimpan riwayat:', err);
         if (mountedRef.current) {
@@ -157,70 +212,118 @@ export default function CpnsQuizView({
 
   const handleGenerateDrill = async () => {
     if (isGenerating) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setGenError(null);
     setSessionError(null);
+    setPartialResult(null);
+    setGenMode('drill');
     setIsGenerating(true);
+    setDisplayPct(4);
     setGenProgress({
       stageLabel: `Menyusun ${questionCount} soal ${subtes}...`,
       generatedCount: 0,
       totalCount: questionCount,
+      percent: 0,
+      batchEndPct: questionCount <= 5 ? 95 : Math.round((5 / questionCount) * 100),
     });
+
     try {
       const res = await generateSubtesDrill({
         apiKey,
         subtes,
         subMateri,
         count: questionCount,
+        signal: controller.signal,
         onProgress: (p) => {
-          if (mountedRef.current) setGenProgress(p);
+          if (!mountedRef.current) return;
+          setGenProgress(p);
+          setDisplayPct((prev) => Math.max(prev, p.percent || 0));
         },
       });
-      if (!mountedRef.current) return;
-      startSession({
+      if (!mountedRef.current || controller.signal.aborted) return;
+      await finishToExam({
         mode: 'drill',
         title: res.title,
         questions: res.questions,
         perQuestionSeconds: useTimer ? 90 : 0,
       });
     } catch (err) {
-      if (mountedRef.current) {
+      if (!mountedRef.current) return;
+      if (!controller.signal.aborted) {
         setGenError(err?.message || 'Gagal membuat soal dari Gemini API.');
+        if (Array.isArray(err?.partialQuestions) && err.partialQuestions.length > 0) {
+          setPartialResult({
+            mode: 'drill',
+            title: `Latihan ${subtes} (Parsial ${err.partialQuestions.length} Soal)`,
+            questions: err.partialQuestions,
+            perQuestionSeconds: useTimer ? 90 : 0,
+          });
+        }
       }
-    } finally {
-      if (mountedRef.current) setIsGenerating(false);
+      setIsGenerating(false);
+      setGenMode(null);
+      setGenProgress(null);
+      setDisplayPct(0);
     }
   };
 
   const handleGenerateTryout110 = async () => {
     if (isGenerating) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setGenError(null);
     setSessionError(null);
+    setPartialResult(null);
+    setGenMode('tryout');
     setIsGenerating(true);
+    setDisplayPct(2);
     setGenProgress({
       stageLabel: 'Memulai penyusunan 110 Soal Try Out Akbar SKD...',
       generatedCount: 0,
       totalCount: 110,
+      percent: 0,
+      batchEndPct: 9,
     });
+
     try {
       const res = await generateTryoutAkbar110({
         apiKey,
+        signal: controller.signal,
         onProgress: (p) => {
-          if (mountedRef.current) setGenProgress(p);
+          if (!mountedRef.current) return;
+          setGenProgress(p);
+          setDisplayPct((prev) => Math.max(prev, p.percent || 0));
         },
       });
-      if (!mountedRef.current) return;
-      startSession({
+      if (!mountedRef.current || controller.signal.aborted) return;
+      await finishToExam({
         mode: 'tryout',
         title: res.title,
         questions: res.questions,
         durationSeconds: SKD_RULES.TRYOUT_DURATION_SECONDS,
       });
     } catch (err) {
-      if (mountedRef.current) {
+      if (!mountedRef.current) return;
+      if (!controller.signal.aborted) {
         setGenError(err?.message || 'Gagal menyusun Try Out 110 soal.');
+        if (Array.isArray(err?.partialQuestions) && err.partialQuestions.length > 0) {
+          setPartialResult({
+            mode: 'drill',
+            title: `Try Out Parsial (${err.partialQuestions.length} Soal)`,
+            questions: err.partialQuestions,
+            perQuestionSeconds: 55,
+          });
+        }
       }
-    } finally {
-      if (mountedRef.current) setIsGenerating(false);
+      setIsGenerating(false);
+      setGenMode(null);
+      setGenProgress(null);
+      setDisplayPct(0);
     }
   };
 
@@ -274,7 +377,8 @@ export default function CpnsQuizView({
     () => quizHistory.filter((h) => h.mode === 'tryout' || h.maxScore === 550),
     [quizHistory]
   );
-  const latestTryout = tryouts[0] || quizHistory[0] || null;
+  // Pisahkan Try Out penuh dari latihan subtes agar bar PG 65/80/166 akurat
+  const latestTryout = tryouts[0] || null;
 
   const historyStats = useMemo(() => {
     const highestTryout =
@@ -336,11 +440,8 @@ export default function CpnsQuizView({
   }
 
   const syllabusItems = SKD_CURRICULUM[subtes] || [];
-  const progressPct =
-    genProgress?.totalCount > 0
-      ? Math.round((genProgress.generatedCount / genProgress.totalCount) * 100)
-      : 10;
-  const filledSegs = Math.max(1, Math.min(10, Math.round((progressPct / 100) * 10)));
+  const progressPct = Math.min(100, Math.max(0, displayPct));
+  const filledSegs = Math.max(0, Math.min(10, Math.round((progressPct / 100) * 10)));
 
   const twkScore = latestTryout ? latestTryout.twkScore || 0 : 0;
   const tiuScore = latestTryout ? latestTryout.tiuScore || 0 : 0;
@@ -348,6 +449,52 @@ export default function CpnsQuizView({
 
   return (
     <>
+      {/* Modal Progress Mengambang (terlihat dari Hero maupun tombol bawah) */}
+      {isGenerating && genProgress && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div
+            role="status"
+            aria-live="polite"
+            className="w-full max-w-md border-2 border-ink bg-ground text-ink p-7 flex flex-col gap-5"
+          >
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="t-28">
+                {genMode === 'tryout'
+                  ? 'Menyusun Try Out 110'
+                  : `Menyusun ${questionCount} soal ${subtes}`}
+              </h2>
+              <span className="t-28 tabular">{progressPct}%</span>
+            </div>
+
+            <div className="cpns-gen-segs">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <div key={i} className={`cpns-gen-seg ${i < filledSegs ? 'filled' : ''}`} />
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="t-14 font-medium">{genProgress.stageLabel}</span>
+              <span className="t-12 muted tabular">
+                {genProgress.generatedCount} / {genProgress.totalCount} soal siap
+                {genProgress.totalBatches
+                  ? ` · Batch ${genProgress.currentBatch}/${genProgress.totalBatches}`
+                  : ''}
+              </span>
+            </div>
+
+            {progressPct < 100 && (
+              <button
+                type="button"
+                onClick={handleCancelGenerate}
+                className="btn btn-outline-ink btn-sm self-start"
+              >
+                Batalkan
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* A. HERO BAND */}
       <section className="hero-band cpns-hero cpns-fullbleed -mt-8">
         <div className="daun-container hero-grid">
@@ -357,7 +504,7 @@ export default function CpnsQuizView({
             </div>
             <p className="t-17 tabular">
               {latestTryout
-                ? `Skor terakhir dari ${latestTryout.maxScore}`
+                ? `Skor Try Out terakhir dari ${latestTryout.maxScore}`
                 : 'Ambang batas total SKD (311)'}
             </p>
           </div>
@@ -438,6 +585,7 @@ export default function CpnsQuizView({
             </button>
           </div>
         )}
+
         {/* TAB 1: LATIHAN PER SUBTES */}
         {activeSubTab === 'drill' && (
           <>
@@ -455,7 +603,7 @@ export default function CpnsQuizView({
                 </h3>
 
                 <div className="flex flex-col gap-3 w-full max-w-[708px]">
-                  <div className="tryout-band">
+                  <div className="tryout-band has-dates">
                     <div className="threshold-line" />
                     <span className="threshold-label">Batas lolos 311</span>
 
@@ -465,9 +613,10 @@ export default function CpnsQuizView({
                       .map((item, idx, arr) => {
                         const pct = Math.min(100, Math.max(10, Math.round((item.totalScore / 550) * 100)));
                         const heightPx = Math.round((pct / 100) * 110);
-                        const leftPct = 10 + idx * 10;
+                        const leftPct = 10 + idx * 11;
                         const passed = item.totalScore >= 311;
                         const isLast = idx === arr.length - 1;
+                        const dateLabel = formatShortDateId(item.createdAt);
                         return (
                           <div
                             key={item.id}
@@ -475,8 +624,10 @@ export default function CpnsQuizView({
                               !passed ? 'hatched' : isLast ? 'solid' : 'mid'
                             }`}
                             style={{ left: `${leftPct}%`, height: `${heightPx}px` }}
+                            title={`${item.title} · ${dateLabel} — TWK ${item.twkScore}, TIU ${item.tiuScore}, TKP ${item.tkpScore}`}
                           >
                             <span className="tryout-val">{item.totalScore}</span>
+                            <span className="tryout-date">{dateLabel}</span>
                           </div>
                         );
                       })}
@@ -498,44 +649,56 @@ export default function CpnsQuizView({
                   </div>
 
                   {showAngkaTable && tryouts.length > 0 && (
-                    <table className="w-full border-collapse mt-2">
-                      <thead>
-                        <tr>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            Try out
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            TWK
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            TIU
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            TKP
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            Total
-                          </th>
-                          <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="tabular text-sm">
-                        {tryouts.slice(0, 6).map((t) => (
-                          <tr key={t.id}>
-                            <td className="py-2.5 border-b border-hairline font-medium">{t.title}</td>
-                            <td className="py-2.5 border-b border-hairline">{t.twkScore}</td>
-                            <td className="py-2.5 border-b border-hairline">{t.tiuScore}</td>
-                            <td className="py-2.5 border-b border-hairline">{t.tkpScore}</td>
-                            <td className="py-2.5 border-b border-hairline font-bold">{t.totalScore}</td>
-                            <td className="py-2.5 border-b border-hairline">
-                              {t.isPassedPG ? 'Lolos' : 'Belum lolos'}
-                            </td>
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse mt-2">
+                        <thead>
+                          <tr>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              Tanggal
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              Try out
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              TWK
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              TIU
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              TKP
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 pr-3 border-b border-hairline">
+                              Total
+                            </th>
+                            <th className="text-left text-xs font-medium text-grey py-2 border-b border-hairline">
+                              Status
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="tabular text-sm">
+                          {tryouts.slice(0, 6).map((t) => (
+                            <tr key={t.id}>
+                              <td className="py-2.5 pr-3 muted border-b border-hairline whitespace-nowrap">
+                                {formatShortDateId(t.createdAt)}
+                              </td>
+                              <td className="py-2.5 pr-3 border-b border-hairline font-medium">
+                                {t.title}
+                              </td>
+                              <td className="py-2.5 pr-3 border-b border-hairline">{t.twkScore}</td>
+                              <td className="py-2.5 pr-3 border-b border-hairline">{t.tiuScore}</td>
+                              <td className="py-2.5 pr-3 border-b border-hairline">{t.tkpScore}</td>
+                              <td className="py-2.5 pr-3 border-b border-hairline font-bold">
+                                {t.totalScore}
+                              </td>
+                              <td className="py-2.5 border-b border-hairline whitespace-nowrap">
+                                {t.isPassedPG ? 'Lolos' : 'Belum lolos'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </div>
               </div>
@@ -747,26 +910,23 @@ export default function CpnsQuizView({
                   </label>
                 </div>
 
-                {isGenerating && genProgress && (
-                  <div className="flex flex-col gap-2.5 max-w-[480px] pt-2">
-                    <div className="cpns-gen-segs">
-                      {Array.from({ length: 10 }).map((_, i) => (
-                        <div key={i} className={`cpns-gen-seg ${i < filledSegs ? 'filled' : ''}`} />
-                      ))}
-                    </div>
-                    <div className="flex items-baseline justify-between gap-4 t-14">
-                      <span>{genProgress.stageLabel}</span>
-                      <span className="tabular font-semibold">{progressPct}%</span>
-                    </div>
-                  </div>
-                )}
-
                 {genError && (
                   <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded bg-error-container text-on-error-container text-xs">
                     <span>{genError}</span>
-                    <button type="button" onClick={onOpenSettings} className="text-link">
-                      Atur API Key
-                    </button>
+                    <div className="flex items-center gap-4">
+                      {partialResult && (
+                        <button
+                          type="button"
+                          onClick={() => startSession(partialResult)}
+                          className="text-link font-bold"
+                        >
+                          Kerjakan {partialResult.questions.length} soal yang sudah siap
+                        </button>
+                      )}
+                      <button type="button" onClick={onOpenSettings} className="text-link">
+                        Atur API Key
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -811,7 +971,7 @@ export default function CpnsQuizView({
           </>
         )}
 
-        {/* TAB 2: TRY OUT 110 SOAL (CPNS-to.html & CPNS-toLoad.html) */}
+        {/* TAB 2: TRY OUT 110 SOAL */}
         {activeSubTab === 'tryout' && (
           <>
             {/* A. KOMPOSISI 110 SOAL */}
@@ -869,7 +1029,7 @@ export default function CpnsQuizView({
               </div>
             </section>
 
-            {/* B. CARA KERJA & GENERATE PROGRESS */}
+            {/* B. CARA KERJA & GENERATE */}
             <section className="cpns-sec-grid">
               <div className="cpns-sec-title">
                 <h2 className="t-28">Mulai simulasi</h2>
@@ -877,46 +1037,39 @@ export default function CpnsQuizView({
 
               <div className="cpns-sec-body">
                 <div className="flex flex-col gap-2 t-14">
-                  <p>1. Soal disusun bertahap dalam 10 batch (10–12 soal) agar respons Gemini API lengkap.</p>
-                  <p>2. Timer 100 menit berjalan otomatis dan akan mengirim jawaban saat waktu habis.</p>
+                  <p>1. Soal disusun bertahap dalam 14 batch ringan (3–11 soal) agar respons Gemini API lengkap.</p>
+                  <p>2. Timer 100 menit berjalan otomatis, bisa dijeda (P), dan mengirim jawaban saat waktu habis.</p>
                   <p>3. Setelah selesai, seluruh paket soal tersimpan offline di tab Riwayat.</p>
                 </div>
 
-                {isGenerating && genProgress ? (
-                  <div className="flex flex-col gap-3 max-w-[480px]">
-                    <div className="cpns-gen-segs">
-                      {Array.from({ length: 10 }).map((_, i) => (
-                        <div
-                          key={i}
-                          className={`cpns-gen-seg ${i < filledSegs ? 'filled' : ''}`}
-                        />
-                      ))}
-                    </div>
-                    <div className="flex items-baseline justify-between gap-4 t-14">
-                      <span>{genProgress.stageLabel}</span>
-                      <span className="tabular font-bold">
-                        {genProgress.generatedCount} / {genProgress.totalCount} soal ({progressPct}%)
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={handleGenerateTryout110}
-                      className="btn btn-lime"
-                    >
-                      Generate &amp; mulai try out 110 soal
-                    </button>
-                  </div>
-                )}
+                <div>
+                  <button
+                    type="button"
+                    disabled={isGenerating}
+                    onClick={handleGenerateTryout110}
+                    className="btn btn-lime disabled:opacity-60"
+                  >
+                    {isGenerating ? 'Menyusun try out...' : 'Generate & mulai try out 110 soal'}
+                  </button>
+                </div>
 
                 {genError && (
                   <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded bg-error-container text-on-error-container text-xs">
                     <span>{genError}</span>
-                    <button type="button" onClick={onOpenSettings} className="text-link">
-                      Atur API Key
-                    </button>
+                    <div className="flex items-center gap-4">
+                      {partialResult && (
+                        <button
+                          type="button"
+                          onClick={() => startSession(partialResult)}
+                          className="text-link font-bold"
+                        >
+                          Kerjakan {partialResult.questions.length} soal yang sudah siap
+                        </button>
+                      )}
+                      <button type="button" onClick={onOpenSettings} className="text-link">
+                        Atur API Key
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -974,10 +1127,10 @@ export default function CpnsQuizView({
           </>
         )}
 
-        {/* TAB 3: RIWAYAT (CPNS-riwayat.html) */}
+        {/* TAB 3: RIWAYAT */}
         {activeSubTab === 'history' && (
           <div className="flex flex-col gap-12">
-            {/* A. Four figures in one row, NOT tiles */}
+            {/* A. Four figures in one row */}
             <section className="grid grid-cols-2 lg:grid-cols-4 gap-8" aria-label="Ringkasan riwayat latihan">
               <div className="flex flex-col gap-2">
                 <span className="t-48 tabular">{historyStats.highestTryout} / 550</span>
@@ -1041,7 +1194,17 @@ export default function CpnsQuizView({
                         item.maxScore > 0
                           ? Math.min(100, Math.round((item.totalScore / item.maxScore) * 100))
                           : 0;
-                      const tickPct = item.maxScore === 550 ? 56.55 : 55;
+                      const qs = safeParseJson(item.questionsJson, []);
+                      const twkN = qs.filter((q) => (q?.subtes || q?.category) === 'TWK').length;
+                      const tiuN = qs.filter((q) => (q?.subtes || q?.category) === 'TIU').length;
+                      const tkpN = qs.filter((q) => (q?.subtes || q?.category) === 'TKP').length;
+                      const pgScore =
+                        (twkN > 0 ? Math.round((twkN * 5 * 65) / 150) : 0) +
+                        (tiuN > 0 ? Math.round((tiuN * 5 * 80) / 175) : 0) +
+                        (tkpN > 0 ? Math.round((tkpN * 5 * 166) / 225) : 0);
+                      const tickPct =
+                        item.maxScore > 0 ? Math.round((pgScore / item.maxScore) * 100) : 56.55;
+
                       return (
                         <tr key={item.id}>
                           <td className="py-4 pr-3 muted border-b border-hairline whitespace-nowrap">

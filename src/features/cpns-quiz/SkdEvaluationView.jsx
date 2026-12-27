@@ -25,11 +25,13 @@ export default function SkdEvaluationView({
     return questions
       .map((q, idx) => ({ q, idx }))
       .filter(({ q, idx }) => {
+        if (!q) return false;
         const subtes = q.subtes || q.category || 'TWK';
         if (filterTab === 'WRONG') {
           if (subtes === 'TKP') {
             const ans = userAnswers[idx];
-            const pts = ans !== undefined && q.tkpScores ? q.tkpScores[ans] : 0;
+            const pts =
+              ans !== undefined && Array.isArray(q.tkpScores) ? q.tkpScores[ans] : 0;
             return pts < 5;
           }
           return userAnswers[idx] !== q.correctIndex;
@@ -41,6 +43,7 @@ export default function SkdEvaluationView({
       });
   }, [questions, userAnswers, filterTab]);
 
+  const isFullTryout = evalResult.maxScore === 550;
   const totalDeficit = Math.max(0, 311 - evalResult.totalScore);
 
   return (
@@ -56,7 +59,7 @@ export default function SkdEvaluationView({
             <h1 className="t-48">
               {evalResult.isPassedPG
                 ? 'Lolos passing grade SKD'
-                : evalResult.maxScore === 550
+                : isFullTryout
                 ? `Belum lolos, kurang ${totalDeficit} poin dari batas 311`
                 : 'Belum memenuhi passing grade di salah satu subtes'}
             </h1>
@@ -69,7 +72,7 @@ export default function SkdEvaluationView({
             <div className="hero-actions">
               {onRetryOffline && (
                 <button type="button" onClick={onRetryOffline} className="btn btn-lime">
-                  Ulangi try out
+                  {isFullTryout ? 'Ulangi try out' : 'Ulangi latihan'}
                 </button>
               )}
               <button type="button" onClick={onBack} className="btn btn-outline-light">
@@ -130,7 +133,8 @@ export default function SkdEvaluationView({
               ]
                 .filter(Boolean)
                 .map((sub) => {
-                  const pct = sub.max > 0 ? Math.min(100, Math.round((sub.score / sub.max) * 100)) : 0;
+                  const pct =
+                    sub.max > 0 ? Math.min(100, Math.round((sub.score / sub.max) * 100)) : 0;
                   const pgPct = sub.max > 0 ? Math.round((sub.pg / sub.max) * 100) : 0;
                   const diff = sub.pg - sub.score;
                   return (
@@ -194,7 +198,10 @@ export default function SkdEvaluationView({
           </div>
 
           <div className="cpns-sec-body">
-            <div className="flex flex-wrap items-center gap-7 border-b border-hairline" role="tablist">
+            <div
+              className="flex flex-wrap items-center gap-7 border-b border-hairline"
+              role="tablist"
+            >
               {[
                 { id: 'ALL', label: `Semua (${questions.length})` },
                 ...(evalResult.twkCount > 0 ? [{ id: 'TWK', label: 'TWK' }] : []),
@@ -205,6 +212,8 @@ export default function SkdEvaluationView({
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={filterTab === tab.id}
                   onClick={() => setFilterTab(tab.id)}
                   className={`pb-3 -mb-[1px] text-sm font-medium border-b-[3px] ${
                     filterTab === tab.id
@@ -229,128 +238,139 @@ export default function SkdEvaluationView({
             </div>
 
             <div className="flex flex-col">
-              {visibleItems.map(({ q, idx }) => {
-                const userAns = userAnswers[idx];
-                const subtes = q.subtes || q.category || 'TWK';
-                const isTkp = subtes === 'TKP';
-                const tkpPointsEarned =
-                  isTkp && userAns !== undefined && Array.isArray(q.tkpScores)
-                    ? q.tkpScores[userAns]
-                    : userAns === q.correctIndex
-                    ? 5
-                    : 0;
-                const isCorrect = userAns === q.correctIndex;
-                const cleanSvgSoal = sanitizeSvgMarkup(q.svg_soal);
-                const hasOpsiSvg = Array.isArray(q.opsi_svg) && q.opsi_svg.length === 5;
+              {visibleItems.length === 0 ? (
+                <div className="py-10 text-sm muted border-t border-b border-hairline">
+                  {filterTab === 'WRONG'
+                    ? 'Semua jawaban pada sesi ini sudah maksimal. Mantap!'
+                    : 'Tidak ada soal pada filter ini.'}
+                </div>
+              ) : (
+                visibleItems.map(({ q, idx }) => {
+                  const userAns = userAnswers[idx];
+                  const subtes = q.subtes || q.category || 'TWK';
+                  const isTkp = subtes === 'TKP';
+                  const tkpPointsEarned =
+                    isTkp && userAns !== undefined && Array.isArray(q.tkpScores)
+                      ? q.tkpScores[userAns]
+                      : userAns === q.correctIndex
+                      ? 5
+                      : 0;
+                  const isCorrect = userAns === q.correctIndex;
+                  const cleanSvgSoal = sanitizeSvgMarkup(q.svg_soal, '0 0 320 120');
+                  const cleanedOpsiSvgs = Array.isArray(q.opsi_svg)
+                    ? q.opsi_svg.slice(0, 5).map((svg) => sanitizeSvgMarkup(svg, '0 0 80 80'))
+                    : [];
+                  const hasOpsiSvg =
+                    cleanedOpsiSvgs.length === 5 && cleanedOpsiSvgs.every(Boolean);
+                  const safeOptions = Array.isArray(q.options) ? q.options : [];
 
-                return (
-                  <article
-                    key={idx}
-                    className="py-8 first:pt-2 border-b border-hairline last:border-b-0 flex flex-col gap-5"
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-4">
-                      <div className="flex flex-wrap items-baseline gap-3.5">
-                        <span className="t-28 tabular">Soal {idx + 1}</span>
-                        <span className="t-14 muted">
-                          {subtes}, {q.sub_materi || q.subtopic || subtes}
-                        </span>
-                        {q.referensi && (
-                          <span className="t-12 px-2 py-0.5 rounded border border-hairline text-grey">
-                            {q.referensi}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-sm font-semibold tabular">
-                        {isTkp
-                          ? `Poin Anda: ${userAns !== undefined ? tkpPointsEarned : 0} / 5`
-                          : isCorrect
-                          ? 'Benar (+5)'
-                          : userAns === undefined
-                          ? 'Kosong (0)'
-                          : 'Salah (0)'}
-                      </div>
-                    </div>
-
-                    <div className="t-17 max-w-[68ch] whitespace-pre-line">
-                      <MathText text={q.question} />
-                    </div>
-
-                    {cleanSvgSoal && (
-                      <div
-                        className="flex justify-center rounded border border-hairline bg-white p-3 overflow-x-auto max-w-[68ch]"
-                        dangerouslySetInnerHTML={{ __html: cleanSvgSoal }}
-                      />
-                    )}
-
-                    <div
-                      className={
-                        hasOpsiSvg
-                          ? 'grid grid-cols-2 sm:grid-cols-5 gap-2 border-t border-b border-hairline py-3'
-                          : 'border-t border-b border-hairline'
-                      }
+                  return (
+                    <article
+                      key={idx}
+                      className="py-8 first:pt-2 border-b border-hairline last:border-b-0 flex flex-col gap-5"
                     >
-                      {q.options.map((opt, oIdx) => {
-                        const isRightOpt = oIdx === q.correctIndex;
-                        const isUserOpt = oIdx === userAns;
-                        const tkpScoreOpt =
-                          isTkp && Array.isArray(q.tkpScores) ? q.tkpScores[oIdx] : null;
-                        const cleanOpsiSvg = hasOpsiSvg
-                          ? sanitizeSvgMarkup(q.opsi_svg[oIdx])
-                          : '';
+                      <div className="flex flex-wrap items-baseline justify-between gap-4">
+                        <div className="flex flex-wrap items-baseline gap-3.5">
+                          <span className="t-28 tabular">Soal {idx + 1}</span>
+                          <span className="t-14 muted">
+                            {subtes}, {q.sub_materi || q.subtopic || subtes}
+                          </span>
+                          {q.referensi && (
+                            <span className="t-12 px-2 py-0.5 rounded border border-hairline text-grey">
+                              {q.referensi}
+                            </span>
+                          )}
+                        </div>
 
-                        return (
-                          <div
-                            key={oIdx}
-                            className={`eval-option-row ${hasOpsiSvg ? 'is-svg' : ''} ${
-                              isRightOpt ? 'is-correct' : ''
-                            } ${isUserOpt ? 'is-user' : ''}`}
-                          >
-                            <div className="flex items-center gap-4 min-w-0">
-                              {/* Huruf: diarsir bila ini jawaban pengguna */}
-                              <span className={`eval-letter ${isUserOpt ? 'hatched' : ''}`}>
-                                <span>{OPTION_LETTERS[oIdx]}</span>
-                              </span>
-                              {cleanOpsiSvg ? (
-                                <div
-                                  className="w-24 h-24 max-w-full rounded bg-white p-1 border border-hairline [&>svg]:w-full [&>svg]:h-full"
-                                  dangerouslySetInnerHTML={{ __html: cleanOpsiSvg }}
-                                />
-                              ) : (
-                                <span className="t-14">
-                                  <MathText text={opt} />
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex items-center gap-3 shrink-0 text-[13px] font-semibold">
-                              {isUserOpt && <span>Jawaban Anda</span>}
-                              {isRightOpt && (
-                                <span className="inline-flex items-center gap-1.5">
-                                  <span className="w-3 h-3 bg-current inline-block" />
-                                  Kunci
-                                </span>
-                              )}
-                              {tkpScoreOpt !== null && (
-                                <span className="tabular opacity-70">Poin {tkpScoreOpt}</span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="border-l-2 border-ink pl-4 flex flex-col gap-1.5">
-                      <div className="text-xs font-bold uppercase tracking-wider text-grey">
-                        Pembahasan &amp; Cara Cepat
+                        <div className="text-sm font-semibold tabular">
+                          {isTkp
+                            ? `Poin Anda: ${userAns !== undefined ? tkpPointsEarned : 0} / 5`
+                            : isCorrect
+                            ? 'Benar (+5)'
+                            : userAns === undefined
+                            ? 'Kosong (0)'
+                            : 'Salah (0)'}
+                        </div>
                       </div>
-                      <div className="text-sm leading-relaxed max-w-[66ch] whitespace-pre-line">
-                        <MathText text={q.pembahasan || q.explanation} />
+
+                      <div className="t-17 max-w-[68ch] whitespace-pre-line">
+                        <MathText text={q.question || ''} />
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
+
+                      {cleanSvgSoal && (
+                        <div
+                          className="flex justify-center rounded border border-hairline bg-white p-3 overflow-x-auto max-w-[68ch]"
+                          dangerouslySetInnerHTML={{ __html: cleanSvgSoal }}
+                        />
+                      )}
+
+                      <div
+                        className={
+                          hasOpsiSvg
+                            ? 'grid grid-cols-2 sm:grid-cols-5 gap-2 border-t border-b border-hairline py-3'
+                            : 'border-t border-b border-hairline'
+                        }
+                      >
+                        {safeOptions.map((opt, oIdx) => {
+                          const isRightOpt = oIdx === q.correctIndex;
+                          const isUserOpt = oIdx === userAns;
+                          const tkpScoreOpt =
+                            isTkp && Array.isArray(q.tkpScores) ? q.tkpScores[oIdx] : null;
+                          const cleanOpsiSvg = hasOpsiSvg ? cleanedOpsiSvgs[oIdx] : '';
+
+                          return (
+                            <div
+                              key={oIdx}
+                              className={`eval-option-row ${hasOpsiSvg ? 'is-svg' : ''} ${
+                                isRightOpt ? 'is-correct' : ''
+                              } ${isUserOpt ? 'is-user' : ''}`}
+                            >
+                              <div className="flex items-center gap-4 min-w-0">
+                                {/* Huruf: diarsir bila ini jawaban pengguna */}
+                                <span className={`eval-letter ${isUserOpt ? 'hatched' : ''}`}>
+                                  <span>{OPTION_LETTERS[oIdx]}</span>
+                                </span>
+                                {cleanOpsiSvg ? (
+                                  <div
+                                    className="w-24 h-24 max-w-full rounded bg-white p-1 border border-hairline [&>svg]:w-full [&>svg]:h-full"
+                                    dangerouslySetInnerHTML={{ __html: cleanOpsiSvg }}
+                                  />
+                                ) : (
+                                  <span className="t-14">
+                                    <MathText text={opt} />
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-3 shrink-0 text-[13px] font-semibold">
+                                {isUserOpt && <span>Jawaban Anda</span>}
+                                {isRightOpt && (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-3 h-3 bg-current inline-block" />
+                                    Kunci
+                                  </span>
+                                )}
+                                {tkpScoreOpt !== null && (
+                                  <span className="tabular opacity-70">Poin {tkpScoreOpt}</span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="border-l-2 border-ink pl-4 flex flex-col gap-2">
+  <div className="text-sm font-bold uppercase tracking-wider text-grey">
+    Pembahasan &amp; Cara Cepat
+  </div>
+  <div className="text-lg leading-relaxed max-w-[66ch] whitespace-pre-line">
+    <MathText text={q.pembahasan || q.explanation || ''} />
+  </div>
+</div>
+                    </article>
+                  );
+                })
+              )}
             </div>
           </div>
         </section>

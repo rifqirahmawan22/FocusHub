@@ -5,7 +5,7 @@ export function getDaysRemaining(dateStr) {
   const target = new Date(dateStr + 'T00:00:00');
   if (Number.isNaN(target.getTime())) return null;
   const diffMs = target.getTime() - today.getTime();
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  return Math.round(diffMs / (1000 * 60 * 60 * 24));
 }
 
 export function getCountdownParts(dateStr, now = new Date()) {
@@ -90,4 +90,40 @@ export function toDateKey(d = new Date()) {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+export function parseDateKey(dateKey) {
+  if (typeof dateKey !== 'string') return null;
+  const m = dateKey.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+export function diffCalendarDays(fromKey, toKey) {
+  const a = parseDateKey(fromKey);
+  const b = parseDateKey(toKey);
+  if (a === null || b === null) return null;
+  return Math.round((b - a) / 86400000);
+}
+
+export function addDaysToKey(dateKey, delta) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return toDateKey(new Date(y, m - 1, d + delta));
+}
+
+export function formatShortDateId(dateInput) {
+  if (!dateInput) return '-';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const d =
+    typeof dateInput === 'string' && !dateInput.includes('T')
+      ? new Date(`${dateInput}T00:00:00`)
+      : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '-';
+  return `${d.getDate()} ${months[d.getMonth()]}`;
+}
+
+export function isoToDateKey(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : toDateKey(d);
 }

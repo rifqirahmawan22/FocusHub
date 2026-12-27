@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import { INITIAL_QA_CURRICULUM, STARTER_CPNS_QUIZ } from './seedData';
 import { toDateKey } from '../utils/dateUtils';
+import { computeStreakStatus } from '../utils/streakUtils';
 
 export const db = new Dexie('FocusHubDB');
 
@@ -60,9 +61,9 @@ export async function initializeDatabase() {
         key: 'targets',
         value: {
           cpnsTitle: 'Target Tes SKD CPNS',
-          cpnsDate: defaultCpns.toISOString().split('T')[0],
+          cpnsDate: toDateKey(defaultCpns),
           qaTitle: 'Target Siap Kerja QA & Katalon',
-          qaDate: defaultQa.toISOString().split('T')[0],
+          qaDate: toDateKey(defaultQa),
           focusAnchor: 'Lolos CPNS & Dapat Kerja QA Engineer. Jangan kalah sama doomscrolling!',
         },
       });
@@ -75,6 +76,7 @@ export async function initializeDatabase() {
         value: {
           count: 0,
           lastActiveDate: null,
+          frozenDates: [],
           totalFocusSessions: 0,
           totalPomodoroMinutes: 0,
         },
@@ -129,40 +131,70 @@ export async function deletePdfBook(bookId) {
   });
 }
 
-export async function recordFocusActivity(minutes = 25) {
+export async function recordStreakActivity({ source = 'focus', minutes = 0 } = {}) {
   const today = toDateKey();
-  const record = await db.settings.get('streak');
-  const current = record?.value || {
-    count: 0,
-    lastActiveDate: null,
-    totalFocusSessions: 0,
-    totalPomodoroMinutes: 0,
-  };
 
-  let newCount = current.count;
-  if (current.lastActiveDate !== today) {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = toDateKey(yesterday);
-    newCount = current.lastActiveDate === yesterdayStr ? current.count + 1 : 1;
-  }
+  return db.transaction('rw', db.settings, async () => {
+    const [streakRec, logRec] = await Promise.all([
+      db.settings.get('streak'),
+      db.settings.get('activityLog'),
+    ]);
 
-  const logRecord = await db.settings.get('activityLog');
-  const log = { ...(logRecord?.value || {}) };
-  const dayKey = toDateKey();
-  const prev = log[dayKey] || { sessions: 0, minutes: 0 };
-  log[dayKey] = { sessions: prev.sessions + 1, minutes: prev.minutes + minutes };
-  await db.settings.put({ key: 'activityLog', value: log });
+    const current = streakRec?.value || {
+      count: 0,
+      lastActiveDate: null,
+      frozenDates: [],
+      totalFocusSessions: 0,
+      totalPomodoroMinutes: 0,
+    };
 
-  await db.settings.put({
-    key: 'streak',
-    value: {
+    const status = computeStreakStatus(current, today);
+    let newCount = current.count || 0;
+    const frozenSet = new Set(Array.isArray(current.frozenDates) ? current.frozenDates : []);
+
+    if (status.isActiveToday) {
+      newCount = Math.max(1, current.count || 1);
+    } else if (status.status === 'pending') {
+      newCount = (current.count || 0) + 1;
+    } else if (status.status === 'frozen') {
+      status.pendingFrozenDates.forEach((d) => frozenSet.add(d));
+      newCount = (current.count || 0) + 1;
+    } else {
+      newCount = 1;
+    }
+
+    const nextFrozenDates = [...frozenSet].sort().slice(-365);
+
+    const log = { ...(logRec?.value || {}) };
+    const prev = log[today] || { sessions: 0, minutes: 0, quiz: 0, qa: 0, focus: 0 };
+    const isQuiz = source === 'quiz' || source === 'tryout';
+    const isQa = source === 'qa';
+    const isFocus = source === 'focus';
+
+    log[today] = {
+      sessions: (prev.sessions || 0) + 1,
+      minutes: (prev.minutes || 0) + (Number(minutes) || 0),
+      quiz: (prev.quiz || 0) + (isQuiz ? 1 : 0),
+      qa: (prev.qa || 0) + (isQa ? 1 : 0),
+      focus: (prev.focus || 0) + (isFocus ? 1 : 0),
+    };
+
+    const nextStreak = {
       count: newCount,
       lastActiveDate: today,
-      totalFocusSessions: (current.totalFocusSessions || 0) + 1,
-      totalPomodoroMinutes: (current.totalPomodoroMinutes || 0) + minutes,
-    },
+      frozenDates: nextFrozenDates,
+      totalFocusSessions: (current.totalFocusSessions || 0) + (isFocus ? 1 : 0),
+      totalPomodoroMinutes: (current.totalPomodoroMinutes || 0) + (isFocus ? Number(minutes) || 0 : 0),
+    };
+
+    await db.settings.put({ key: 'activityLog', value: log });
+    await db.settings.put({ key: 'streak', value: nextStreak });
+    return nextStreak;
   });
+}
+
+export async function recordFocusActivity(minutes = 25) {
+  return recordStreakActivity({ source: 'focus', minutes });
 }
 
 export async function exportAllDataAsJson() {
@@ -205,33 +237,37 @@ export async function importBackupJson(jsonText) {
   const parsed = JSON.parse(jsonText);
   if (!parsed?.data) throw new Error('Format backup JSON tidak valid.');
 
-  const { settings, quizzes, qaTopics, qaLogs, jobs, pdfNotes } = parsed.data;
+  const { settings, quizzes, quizHistory, qaTopics, qaLogs, jobs, pdfNotes } = parsed.data;
   await db.transaction(
     'rw',
-    [db.settings, db.quizzes, db.qaTopics, db.qaLogs, db.jobs, db.pdfNotes],
+    [db.settings, db.quizzes, db.quizHistory, db.qaTopics, db.qaLogs, db.jobs, db.pdfNotes],
     async () => {
       if (Array.isArray(settings) && settings.length > 0) {
         await db.settings.bulkPut(settings);
       }
-      if (Array.isArray(quizzes) && quizzes.length > 0) {
+      if (Array.isArray(quizzes)) {
         await db.quizzes.clear();
-        await db.quizzes.bulkAdd(quizzes);
+        if (quizzes.length > 0) await db.quizzes.bulkPut(quizzes);
+      }
+      if (Array.isArray(quizHistory)) {
+        await db.quizHistory.clear();
+        if (quizHistory.length > 0) await db.quizHistory.bulkPut(quizHistory);
       }
       if (Array.isArray(qaTopics) && qaTopics.length > 0) {
         await db.qaTopics.clear();
-        await db.qaTopics.bulkAdd(qaTopics);
+        await db.qaTopics.bulkPut(qaTopics);
       }
       if (Array.isArray(qaLogs)) {
         await db.qaLogs.clear();
-        if (qaLogs.length > 0) await db.qaLogs.bulkAdd(qaLogs);
+        if (qaLogs.length > 0) await db.qaLogs.bulkPut(qaLogs);
       }
       if (Array.isArray(jobs)) {
         await db.jobs.clear();
-        if (jobs.length > 0) await db.jobs.bulkAdd(jobs);
+        if (jobs.length > 0) await db.jobs.bulkPut(jobs);
       }
       if (Array.isArray(pdfNotes)) {
         await db.pdfNotes.clear();
-        if (pdfNotes.length > 0) await db.pdfNotes.bulkAdd(pdfNotes);
+        if (pdfNotes.length > 0) await db.pdfNotes.bulkPut(pdfNotes);
       }
     }
   );

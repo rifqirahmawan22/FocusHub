@@ -46,22 +46,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-  if (!dbReady) return undefined;
-  const preload = () => {
-    [loadCpnsQuiz, loadQaRoadmap, loadJobTracker, loadPdfLibrary].forEach((load) =>
-      load().catch(() => {})
-    );
-  };
-  if ('requestIdleCallback' in window) {
-    const id = window.requestIdleCallback(preload, { timeout: 3000 });
-    return () => window.cancelIdleCallback(id);
-  }
-  const id = setTimeout(preload, 1500);
-  return () => clearTimeout(id);
-}, [dbReady]);
+    if (!dbReady) return undefined;
+    const preload = () => {
+      [loadCpnsQuiz, loadQaRoadmap, loadJobTracker, loadPdfLibrary].forEach((load) =>
+        load().catch(() => {})
+      );
+    };
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(preload, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(preload, 1500);
+    return () => clearTimeout(id);
+  }, [dbReady]);
 
   const targetsRecord = useLiveQuery(() => db.settings.get('targets'), []);
   const streakRecord = useLiveQuery(() => db.settings.get('streak'), []);
+  const activityLogRecord = useLiveQuery(() => db.settings.get('activityLog'), []);
   const customApiRecord = useLiveQuery(() => db.settings.get('geminiApiKey'), []);
   const quizzes = useLiveQuery(
     () => db.quizzes.orderBy('createdAt').reverse().toArray(),
@@ -108,6 +109,7 @@ export default function App() {
 
   const targets = targetsRecord?.value;
   const streak = streakRecord?.value;
+  const activityLog = activityLogRecord?.value || {};
   const customApiKey = customApiRecord?.value || '';
   const envApiKey = import.meta.env.VITE_GEMINI_API_KEY;
   const effectiveApiKey =
@@ -168,64 +170,73 @@ export default function App() {
         distractionFree={inExamDistractionFree}
       >
         <ErrorBoundary resetKey={activeTab}>
-        <Suspense fallback={<TabFallback />}>
-        {activeTab === 'dashboard' && (
-          <DashboardView
-            targets={targets}
-            streak={streak}
-            qaTopics={qaTopics}
-            jobs={jobs}
-            quizzes={quizzes}
-            quizHistory={quizHistory}
-            pdfBooks={pdfBooks}
-            onNavigate={setActiveTab}
-            onStartDailyQuiz={() => {
-              setActiveTab('cpns');
-              setQuizQuickLaunch({ type: 'daily10', ts: Date.now() });
-            }}
-            onTriggerFocus={() => setFocusOpen(true)}
-            onQuickAddJob={handleQuickAddJob}
-            onOpenBook={(bookId) => handleOpenBook(bookId, 0)}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
-        )}
+          <Suspense fallback={<TabFallback />}>
+            {activeTab === 'dashboard' && (
+              <DashboardView
+                targets={targets}
+                streak={streak}
+                activityLog={activityLog}
+                qaTopics={qaTopics}
+                qaLogs={qaLogs}
+                jobs={jobs}
+                quizzes={quizzes}
+                quizHistory={quizHistory}
+                pdfBooks={pdfBooks}
+                pdfNotes={pdfNotes}
+                onNavigate={setActiveTab}
+                onStartDailyQuiz={() => {
+                  setActiveTab('cpns');
+                  setQuizQuickLaunch({ type: 'daily10', ts: Date.now() });
+                }}
+                onTriggerFocus={() => setFocusOpen(true)}
+                onQuickAddJob={handleQuickAddJob}
+                onOpenBook={(bookId) => handleOpenBook(bookId, 0)}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
 
-        {activeTab === 'cpns' && (
-          <CpnsQuizView
-            quizzes={quizzes}
-            quizHistory={quizHistory}
-            apiKey={effectiveApiKey}
-            quickLaunchRequest={quizQuickLaunch}
-            onClearQuickLaunch={() => setQuizQuickLaunch(null)}
-            onExamStateChange={setInExamDistractionFree}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
-        )}
+            {activeTab === 'cpns' && (
+              <CpnsQuizView
+                quizzes={quizzes}
+                quizHistory={quizHistory}
+                apiKey={effectiveApiKey}
+                quickLaunchRequest={quizQuickLaunch}
+                onClearQuickLaunch={() => setQuizQuickLaunch(null)}
+                onExamStateChange={setInExamDistractionFree}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
 
-        {activeTab === 'qa' && <QaRoadmapView qaTopics={qaTopics} qaLogs={qaLogs} onTriggerFocus={() => setFocusOpen(true)} />}
+            {activeTab === 'qa' && (
+              <QaRoadmapView
+                qaTopics={qaTopics}
+                qaLogs={qaLogs}
+                onTriggerFocus={() => setFocusOpen(true)}
+              />
+            )}
 
-        {activeTab === 'jobs' && (
-          <JobTrackerView
-            jobs={jobs}
-            quickAddTrigger={jobQuickAddTs}
-            onClearQuickAdd={() => setJobQuickAddTs(0)}
-          />
-        )}
+            {activeTab === 'jobs' && (
+              <JobTrackerView
+                jobs={jobs}
+                quickAddTrigger={jobQuickAddTs}
+                onClearQuickAdd={() => setJobQuickAddTs(0)}
+              />
+            )}
 
-        {activeTab === 'library' && (
-          <PdfLibraryView
-            pdfBooks={pdfBooks}
-            pdfNotes={pdfNotes}
-            requestedBookId={requestedBookId}
-            onClearRequestedBook={() => setRequestedBookId(null)}
-            readTargetPages={readTargetPages}
-            apiKey={effectiveApiKey}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onOpenQuestionBank={() => setActiveTab('cpns')}
-          />
-        )}
-        </Suspense>
-      </ErrorBoundary>
+            {activeTab === 'library' && (
+              <PdfLibraryView
+                pdfBooks={pdfBooks}
+                pdfNotes={pdfNotes}
+                requestedBookId={requestedBookId}
+                onClearRequestedBook={() => setRequestedBookId(null)}
+                readTargetPages={readTargetPages}
+                apiKey={effectiveApiKey}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onOpenQuestionBank={() => setActiveTab('cpns')}
+              />
+            )}
+          </Suspense>
+        </ErrorBoundary>
       </AppShell>
 
       <FocusModeOverlay

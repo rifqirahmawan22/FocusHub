@@ -1,5 +1,8 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { SKD_CURRICULUM, CPNS_MENTORS } from '../features/cpns-quiz/skdCurriculum';
+import { sanitizeSvgMarkup } from '../utils/svgUtils';
+
+export { sanitizeSvgMarkup };
 
 const MODEL_CANDIDATES = [
   'gemini-3.5-flash-lite',
@@ -101,33 +104,6 @@ const BATCH_RESPONSE_SCHEMA = {
   required: ['questions'],
 };
 
-export function sanitizeSvgMarkup(svgStr, fallbackViewBox = '') {
-  if (!svgStr || typeof svgStr !== 'string') return '';
-  const trimmed = svgStr.trim();
-  if (!/<svg[\s>]/i.test(trimmed) || !/<\/svg>/i.test(trimmed)) return '';
-
-  return trimmed
-    .replace(/<(script|foreignObject|iframe|object|embed)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|foreignObject|iframe|object|embed|image|link|meta)\b[^>]*\/?>/gi, '')
-    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s(?:xlink:)?href\s*=\s*(?:"(?!#)[^"]*"|'(?!#)[^']*'|(?!#)[^\s>]+)/gi, '')
-    .replace(/javascript\s*:/gi, '')
-    .replace(/@import\b[^;]*/gi, '')
-    .replace(/<svg([^>]*?)>/i, (m, attrs) => {
-      let nextAttrs = attrs.replace(
-        /\s(width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
-        ''
-      );
-      if (!/\bxmlns\s*=/i.test(nextAttrs)) {
-        nextAttrs += ' xmlns="http://www.w3.org/2000/svg"';
-      }
-      if (fallbackViewBox && !/\bviewBox\s*=/i.test(nextAttrs)) {
-        nextAttrs += ` viewBox="${fallbackViewBox}"`;
-      }
-      return `<svg${nextAttrs}>`;
-    });
-}
-
 function fixCorruptedLatex(value) {
   if (typeof value !== 'string' || !value.includes('$')) return value;
   return value.replace(/\$([^$]+)\$/g, (match, inner) => {
@@ -217,6 +193,37 @@ function delay(ms, signal) {
   });
 }
 
+function withTimeout(promise, ms, label = 'Permintaan Gemini') {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${label} timeout setelah ${Math.round(ms / 1000)} detik.`)),
+      ms
+    );
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+function safeExtractJson(rawText) {
+  if (typeof rawText !== 'string') {
+    throw new SyntaxError('Respons bukan teks.');
+  }
+  let cleaned = rawText.trim();
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  }
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new SyntaxError('JSON tidak valid dari respons Gemini.');
+  }
+}
+
 function shouldRetryError(err) {
   const status = Number(err?.status || err?.code || 0);
   if ([400, 401, 403].includes(status)) return false;
@@ -234,6 +241,7 @@ function shouldRetryError(err) {
 
   return (
     err instanceof SyntaxError ||
+    errMsg.includes('TIMEOUT') ||
     errMsg.includes('503') ||
     errMsg.includes('429') ||
     errMsg.includes('404') ||
@@ -298,7 +306,7 @@ REFERENSI MATERI RESMI TKP (Tujuan: menilai penguasaan pengetahuan dan kemampuan
 5) Profesionalisme: menampilkan keahlian, akuntabilitas, integritas, manajemen prioritas, dan komitmen penuh terhadap tugas & organisasi.
 6) Anti Radikalisme: bersikap bijak, menolak kekerasan dan pemaksaan kehendak atas keyakinan pribadi (agama, politik, aliran), serta menghormati perbedaan ideologi yang tidak bertentangan dengan Pancasila/NKRI.
 
-KALIBRASI GAYA MENTOR TKP (Fandi AP, Privat Al Faiz, Viracun):
+KALIBRASI MATERI/GAYA MENTOR TKP (Fandi AP, Privat Al Faiz, Viracun):
 - Buat dilema situasional dunia kerja ASN yang realistis (kelima opsi terdengar sopan/masuk akal, hindari opsi yang terlalu kasar atau jelas-jelas jahat).
 - Gunakan gradasi perilaku yang jelas:
   - Poin 5: solutif + tuntas + proaktif/kolaboratif + sesuai SOP/etika.
@@ -339,10 +347,10 @@ function buildSubtesPrompt({
   } else if (subtes === 'TIU') {
     const svgSpecs = `
 - Aturan SVG untuk SETIAP soal Kemampuan Figural:
-  - WAJIB isi "svg_soal" dengan string SVG valid ber-atribut xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" dan penutup </svg>.
+  - WAJIB isi "svg_soal" dengan string SVG valid ber-atribut xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 320 120" dan penutup </svg>.
   - Untuk Serial/Analogi: gambar 3-4 panel persegi sejajar rapi dengan garis tepi tipis dan panel terakhir berisi tanda "?". Untuk Matriks: gambar grid 3x3 rapi dan pusatkan di viewBox="0 0 320 120" dengan satu sel berisi "?".
   - Gunakan hanya bentuk geometris jelas (circle, rect, polygon, line, path) dengan palet kontras (#1B4D3E, #802913, #191D18, #E5E7EB, none). Jangan gunakan <image>, <script>, <use>, href, atau atribut event on*.
-  - WAJIB isi "opsi_svg" dengan tepat 5 string SVG valid ber-atribut xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" (1 panel per opsi A-E) dan isi "options" dengan ["Gambar A", "Gambar B", "Gambar C", "Gambar D", "Gambar E"].
+  - WAJIB isi "opsi_svg" dengan tepat 5 string SVG valid ber-atribut xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 80 80" (1 panel per opsi A-E) dan isi "options" dengan ["Gambar A", "Gambar B", "Gambar C", "Gambar D", "Gambar E"].
   - Pastikan di "coretan_verifikasi" kamu mendeskripsikan aturan rotasi/jumlah sisi/arsiran tiap opsi sehingga tepat 1 opsi benar dan 4 opsi pengecoh berbeda secara jelas.`;
 
     if (figuralOnly) {
@@ -404,6 +412,7 @@ async function generateBatch({
   });
   const modelOrder = getModelOrder(subtes);
   const temperature = subtes === 'TIU' ? 0.35 : 0.7;
+  const timeoutMs = figuralOnly ? 60000 : 45000;
   const maxRounds = 2;
   let lastError = null;
 
@@ -413,22 +422,38 @@ async function generateBatch({
         throw new Error('Proses pembuatan soal dibatalkan.');
       }
       try {
-        const response = await ai.models.generateContent({
-          model: modelName,
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: BATCH_RESPONSE_SCHEMA,
-            temperature,
-          },
-        });
+        const response = await withTimeout(
+          ai.models.generateContent({
+            model: modelName,
+            contents: prompt,
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: BATCH_RESPONSE_SCHEMA,
+              temperature,
+              maxOutputTokens: 8192,
+            },
+          }),
+          timeoutMs,
+          `Model ${modelName}`
+        );
 
-        const rawText = response.text;
-        if (!rawText) {
-          throw new Error(`Respons kosong dari ${modelName} pada batch ${subtes}.`);
+        if (signal?.aborted) {
+          throw new Error('Proses pembuatan soal dibatalkan.');
         }
 
-        const parsed = JSON.parse(rawText);
+        const finishReason = response?.candidates?.[0]?.finishReason;
+        if (finishReason === 'SAFETY') {
+          throw new Error(`Respons diblokir filter keamanan pada ${modelName}.`);
+        }
+
+        const rawText = response?.text;
+        if (!rawText) {
+          throw new Error(
+            `Respons kosong dari ${modelName} pada batch ${subtes} (${finishReason || 'unknown'}).`
+          );
+        }
+
+        const parsed = safeExtractJson(rawText);
         if (!Array.isArray(parsed?.questions) || parsed.questions.length === 0) {
           throw new Error(`Format soal ${subtes} tidak sesuai schema.`);
         }
@@ -438,6 +463,7 @@ async function generateBatch({
           const q = parsed.questions[idx];
           if (!q || typeof q.question !== 'string' || !q.question.trim()) continue;
           if (!Array.isArray(q.options) || q.options.length !== 5) continue;
+          if (q.options.some((opt) => typeof opt !== 'string' || !opt.trim())) continue;
 
           const normalizedSubtes = ['TWK', 'TIU', 'TKP'].includes(q.subtes) ? q.subtes : subtes;
           const cleanedOptions = q.options.slice(0, 5).map(cleanOptionText);
@@ -510,6 +536,9 @@ async function generateBatch({
         return normalizedItems.slice(0, count);
       } catch (err) {
         lastError = err;
+        if (signal?.aborted) {
+          throw new Error('Proses pembuatan soal dibatalkan.');
+        }
         if (!shouldRetryError(err)) {
           throw err;
         }
@@ -517,7 +546,7 @@ async function generateBatch({
     }
 
     if (round < maxRounds) {
-      const backoffMs = 2500 * round + Math.floor(Math.random() * 1000);
+      const backoffMs = 2000 * round + Math.floor(Math.random() * 800);
       await delay(backoffMs, signal);
     }
   }
@@ -544,25 +573,33 @@ async function fetchBatchWithTopUp({
 
   for (let attempt = 0; attempt < 2 && collected.length < count; attempt++) {
     const needed = count - collected.length;
-    const batch = await generateBatch({
-      ai,
-      subtes,
-      subMateri,
-      count: needed,
-      includeFigural: includeFigural && attempt === 0,
-      figuralOnly,
-      avoidTopics: localAvoid,
-      signal,
-    });
+    try {
+      const batch = await generateBatch({
+        ai,
+        subtes,
+        subMateri,
+        count: needed,
+        includeFigural: includeFigural && attempt === 0,
+        figuralOnly,
+        avoidTopics: localAvoid,
+        signal,
+      });
 
-    for (const item of batch) {
-      if (collected.length >= count) break;
-      collected.push(item);
-      localAvoid.push(summarizeQuestionStem(item.question));
+      for (const item of batch) {
+        if (collected.length >= count) break;
+        collected.push(item);
+        localAvoid.push(summarizeQuestionStem(item.question));
+      }
+    } catch (err) {
+      // Pertahankan soal valid yang sudah terkumpul bila top-up gagal
+      if (collected.length > 0 && !signal?.aborted) {
+        break;
+      }
+      throw err;
     }
 
     if (collected.length < count && attempt === 0) {
-      await delay(800, signal);
+      await delay(600, signal);
     }
   }
 
@@ -579,6 +616,45 @@ function validateApiKey(apiKey) {
   return trimmed;
 }
 
+function buildDrillPlan({ subtes, subMateri, total }) {
+  const subMateriLower = (subMateri || '').toLowerCase();
+  const isFiguralOnly =
+    subtes === 'TIU' &&
+    subMateri !== 'ALL' &&
+    subMateriLower.includes('figural') &&
+    !subMateriLower.includes('verbal') &&
+    !subMateriLower.includes('numerik');
+  const isTiuMixed = subtes === 'TIU' && subMateri === 'ALL';
+
+  const plan = [];
+  const pushChunks = (count, chunkSize, opts) => {
+    let rem = count;
+    while (rem > 0) {
+      const c = Math.min(chunkSize, rem);
+      plan.push({ count: c, ...opts });
+      rem -= c;
+    }
+  };
+
+  if (isFiguralOnly) {
+    pushChunks(total, 2, { subtes, subMateri, figuralOnly: true, includeFigural: true });
+  } else if (isTiuMixed && total >= 5) {
+    const figuralCount = Math.max(1, Math.min(6, Math.round(total * 0.2)));
+    const nonFiguralCount = total - figuralCount;
+    pushChunks(nonFiguralCount, 5, { subtes, subMateri, figuralOnly: false, includeFigural: false });
+    pushChunks(figuralCount, 2, {
+      subtes,
+      subMateri: 'Kemampuan Figural: Serial, Analogi, dan Penalaran Matriks',
+      figuralOnly: true,
+      includeFigural: true,
+    });
+  } else {
+    pushChunks(total, 5, { subtes, subMateri, figuralOnly: false, includeFigural: false });
+  }
+
+  return plan;
+}
+
 export async function generateSubtesDrill({
   apiKey,
   subtes = 'TWK',
@@ -590,82 +666,70 @@ export async function generateSubtesDrill({
   const safeKey = validateApiKey(apiKey);
   const ai = new GoogleGenAI({ apiKey: safeKey });
   const safeCount = Math.max(1, Number(count) || 10);
-
-  const subMateriLower = (subMateri || '').toLowerCase();
-  const isFiguralOnly =
-    subtes === 'TIU' &&
-    subMateri !== 'ALL' &&
-    subMateriLower.includes('figural') &&
-    !subMateriLower.includes('verbal') &&
-    !subMateriLower.includes('numerik');
-  const isFiguralMixed = subtes === 'TIU' && subMateri === 'ALL';
-
-  if (safeCount <= 10) {
-    onProgress?.({
-      stageLabel: `Menyusun ${safeCount} soal ${subtes} sesuai ketentuan SKD...`,
-      generatedCount: 0,
-      totalCount: safeCount,
-    });
-    const questions = await fetchBatchWithTopUp({
-      ai,
-      subtes,
-      subMateri,
-      count: safeCount,
-      includeFigural: isFiguralMixed,
-      figuralOnly: isFiguralOnly,
-      signal,
-    });
-    onProgress?.({
-      stageLabel: 'Selesai menyusun soal!',
-      generatedCount: questions.length,
-      totalCount: safeCount,
-    });
-    return {
-      title: `Latihan ${subtes}${subMateri !== 'ALL' ? ` — ${subMateri}` : ''} (${questions.length} Soal)`,
-      questions,
-    };
-  }
-
-  // Pecah menjadi batch max 10 soal agar respons cepat dan minim error 503
-  const batchSizes = [];
-  let remaining = safeCount;
-  while (remaining > 0) {
-    const chunk = Math.min(10, remaining);
-    batchSizes.push(chunk);
-    remaining -= chunk;
-  }
-
+  const plan = buildDrillPlan({ subtes, subMateri, total: safeCount });
   const allQuestions = [];
-  for (let i = 0; i < batchSizes.length; i++) {
-    if (i > 0) {
-      await delay(1000, signal);
+
+  try {
+    for (let i = 0; i < plan.length; i++) {
+      if (signal?.aborted) {
+        throw new Error('Proses pembuatan soal dibatalkan.');
+      }
+      if (i > 0) {
+        await delay(500, signal);
+      }
+
+      const step = plan[i];
+      const batchStartPct = Math.round((allQuestions.length / safeCount) * 100);
+      const batchEndPct = Math.min(
+        99,
+        Math.round(((allQuestions.length + step.count) / safeCount) * 100)
+      );
+
+      onProgress?.({
+        stageLabel: step.figuralOnly
+          ? `Menyusun soal Figural SVG (${i + 1}/${plan.length})...`
+          : `Menyusun ${subtes} bagian ${i + 1}/${plan.length}...`,
+        generatedCount: allQuestions.length,
+        totalCount: safeCount,
+        percent: batchStartPct,
+        batchStartPct,
+        batchEndPct,
+        currentBatch: i + 1,
+        totalBatches: plan.length,
+      });
+
+      const batch = await fetchBatchWithTopUp({
+        ai,
+        subtes: step.subtes,
+        subMateri: step.subMateri,
+        count: step.count,
+        includeFigural: step.includeFigural,
+        figuralOnly: step.figuralOnly,
+        avoidTopics: allQuestions.map((q) => summarizeQuestionStem(q.question)),
+        signal,
+      });
+      allQuestions.push(...batch);
     }
-    onProgress?.({
-      stageLabel: `Menyusun ${subtes} bagian ${i + 1}/${batchSizes.length} (${allQuestions.length}/${safeCount} soal)...`,
-      generatedCount: allQuestions.length,
-      totalCount: safeCount,
-      currentBatch: i + 1,
-      totalBatches: batchSizes.length,
-    });
-    const batch = await fetchBatchWithTopUp({
-      ai,
-      subtes,
-      subMateri,
-      count: batchSizes[i],
-      includeFigural: isFiguralMixed && i === batchSizes.length - 1,
-      figuralOnly: isFiguralOnly,
-      avoidTopics: allQuestions.map((q) => summarizeQuestionStem(q.question)),
-      signal,
-    });
-    allQuestions.push(...batch);
+  } catch (err) {
+    if (err && typeof err === 'object') {
+      err.partialQuestions = allQuestions;
+    }
+    throw err;
+  }
+
+  if (allQuestions.length === 0) {
+    throw new Error('Tidak ada soal valid yang berhasil dibuat. Silakan coba kembali.');
   }
 
   onProgress?.({
-    stageLabel: 'Selesai menyusun soal!',
+    stageLabel: 'Soal siap! Membuka layar ujian CAT...',
     generatedCount: allQuestions.length,
-    totalCount: safeCount,
-    currentBatch: batchSizes.length,
-    totalBatches: batchSizes.length,
+    totalCount: allQuestions.length,
+    percent: 100,
+    batchStartPct: 100,
+    batchEndPct: 100,
+    currentBatch: plan.length,
+    totalBatches: plan.length,
   });
 
   return {
@@ -678,7 +742,7 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
   const safeKey = validateApiKey(apiKey);
   const ai = new GoogleGenAI({ apiKey: safeKey });
 
-  // 30 TWK + 35 TIU + 45 TKP = 110 Soal (13 batch ringan & merata per sub-materi resmi)
+  // 30 TWK + 35 TIU + 45 TKP = 110 Soal (14 batch ringan: Figural dibagi 2×3 agar SVG tidak terpotong)
   const plan = [
     {
       subtes: 'TWK',
@@ -712,7 +776,7 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
       count: 11,
       includeFigural: false,
       figuralOnly: false,
-      label: 'Menyusun TIU Verbal (1/4)...',
+      label: 'Menyusun TIU Verbal (1/5)...',
     },
     {
       subtes: 'TIU',
@@ -720,7 +784,7 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
       count: 9,
       includeFigural: false,
       figuralOnly: false,
-      label: 'Menyusun TIU Numerik — Berhitung & Deret (2/4)...',
+      label: 'Menyusun TIU Numerik — Berhitung & Deret (2/5)...',
     },
     {
       subtes: 'TIU',
@@ -729,16 +793,23 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
       count: 9,
       includeFigural: false,
       figuralOnly: false,
-      label: 'Menyusun TIU Numerik — Perbandingan & Cerita (3/4)...',
+      label: 'Menyusun TIU Numerik — Perbandingan & Cerita (3/5)...',
     },
     {
       subtes: 'TIU',
-      subMateri:
-        'Kemampuan Figural: Serial (2 soal), Analogi (2 soal), dan Penalaran Matriks (2 soal)',
-      count: 6,
+      subMateri: 'Kemampuan Figural: Serial (2 soal) dan Analogi (1 soal)',
+      count: 3,
       includeFigural: true,
       figuralOnly: true,
-      label: 'Menyusun TIU Figural SVG (4/4)...',
+      label: 'Menyusun TIU Figural SVG (4/5)...',
+    },
+    {
+      subtes: 'TIU',
+      subMateri: 'Kemampuan Figural: Analogi (1 soal) dan Penalaran Matriks (2 soal)',
+      count: 3,
+      includeFigural: true,
+      figuralOnly: true,
+      label: 'Menyusun TIU Figural SVG (5/5)...',
     },
     {
       subtes: 'TKP',
@@ -795,14 +866,27 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
 
   try {
     for (let i = 0; i < plan.length; i++) {
-      if (i > 0) {
-        await delay(1000, signal);
+      if (signal?.aborted) {
+        throw new Error('Proses pembuatan soal dibatalkan.');
       }
+      if (i > 0) {
+        await delay(700, signal);
+      }
+
       const step = plan[i];
+      const batchStartPct = Math.round((allQuestions.length / totalCount) * 100);
+      const batchEndPct = Math.min(
+        99,
+        Math.round(((allQuestions.length + step.count) / totalCount) * 100)
+      );
+
       onProgress?.({
         stageLabel: step.label,
         generatedCount: allQuestions.length,
         totalCount,
+        percent: batchStartPct,
+        batchStartPct,
+        batchEndPct,
         currentBatch: i + 1,
         totalBatches: plan.length,
       });
@@ -831,10 +915,17 @@ export async function generateTryoutAkbar110({ apiKey, onProgress, signal }) {
     throw err;
   }
 
+  if (allQuestions.length === 0) {
+    throw new Error('Tidak ada soal valid yang berhasil dibuat. Silakan coba kembali.');
+  }
+
   onProgress?.({
-    stageLabel: '110 Soal SKD Siap! Memulai Simulasi...',
+    stageLabel: '110 Soal SKD siap! Membuka layar ujian CAT...',
     generatedCount: allQuestions.length,
-    totalCount,
+    totalCount: allQuestions.length,
+    percent: 100,
+    batchStartPct: 100,
+    batchEndPct: 100,
     currentBatch: plan.length,
     totalBatches: plan.length,
   });

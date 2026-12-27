@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Moon, Sun, Settings } from 'lucide-react';
+import { toDateKey } from '../../utils/dateUtils';
+import { computeStreakStatus } from '../../utils/streakUtils';
 
 export const NAV_ITEMS = [
   { id: 'dashboard', label: 'Beranda' },
@@ -32,13 +34,23 @@ export default function AppShell({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onTriggerFocus]);
 
+  const streakStatus = useMemo(
+    () => computeStreakStatus(streak, toDateKey()),
+    [streak]
+  );
+
+  const streakTitle =
+    streakStatus.status === 'frozen'
+      ? `Streak dibekukan (${streakStatus.freezeUsed}/3 hari · sisa ${streakStatus.freezeRemaining})`
+      : streakStatus.status === 'broken'
+      ? 'Streak sempat terputus — selesaikan 1 aktivitas hari ini untuk mulai lagi'
+      : `Kuota freeze: ${streakStatus.freezeRemaining}/3 hari berturut-turut`;
+
   /*
    * PENTING: posisi `children` di pohon React HARUS sama di semua mode.
-   * Versi lama me-return <div>{children}</div> saat distractionFree, sehingga
-   * posisi children berubah -> React membongkar & memasang ulang halaman
-   * (CpnsQuizView ter-reset ke 'home' tepat setelah soal selesai dibuat).
-   * Sekarang chrome (header/nav) hanya disembunyikan secara kondisional,
-   * sedangkan <main> + children selalu berada di slot yang sama.
+   * Chrome (header/nav) hanya disembunyikan secara kondisional,
+   * sedangkan <main> + children selalu berada di slot yang sama agar
+   * CpnsQuizView tidak ter-reset saat masuk mode ujian CAT.
    */
   const showChrome = !distractionFree;
 
@@ -86,8 +98,9 @@ export default function AppShell({
               Mode fokus
             </button>
 
-            <span className="hidden sm:inline t-14 tabular">
-              Streak {streak?.count || 0} hari
+            <span className="hidden sm:inline t-14 tabular" title={streakTitle}>
+              Streak {streakStatus.count} hari
+              {streakStatus.status === 'frozen' ? ' (Freeze)' : ''}
             </span>
 
             <button
