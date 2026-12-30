@@ -1,0 +1,16 @@
+.src-stack { display: flex; flex-direction: column; gap: 56px; padding-top: 56px; }
+.src-section { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: 32px; align-items: start; }
+.src-body { border-top: 2px solid var(--ink); }
+.src-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px 24px; padding: 18px 0; border-bottom: 1px solid var(--hairline); }
+.src-row > div:first-child { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.src-actions { display: flex; align-items: center; gap: 18px; }
+.src-add { margin-bottom: 8px; }
+.src-select { background: var(--ground); color: var(--ink); border-bottom: 2px solid var(--ink); padding: 6px 0; font-size: 14px; }
+.src-check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.tbl-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 24px; }
+.tbl th { font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+.tbl td { vertical-align: top; }
+.tbl th:last-child, .tbl td:last-child { text-align: right; padding-right: 0; }
+.tbl-note { max-width: 44ch; margin-top: 4px; }
+.tbl-actions { display: inline-flex; align-items: center; gap: 14px; }
+@media (max-width: 900px) { .src-section { grid-template-columns: 1fr; } }

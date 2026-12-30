@@ -183,11 +183,16 @@ export default function DashboardView({
       const heightPx = Math.round((pct / 100) * 110);
       const leftPct = 10 + idx * 11;
       const isLast = idx === list.length - 1;
-      const passed = item.totalScore >= 311;
+      const passed =
+        typeof item.isPassedPG === 'boolean'
+          ? item.isPassedPG
+          : item.totalScore >= 311;
       const barClass = !passed ? 'hatched' : isLast ? 'solid' : 'mid';
       return {
         id: item.id,
         title: item.title,
+        platform: item.source === 'external' ? item.platform || 'Eksternal' : '',
+        passed,
         score: item.totalScore,
         twkScore: item.twkScore || 0,
         tiuScore: item.tiuScore || 0,
@@ -292,7 +297,7 @@ export default function DashboardView({
                       key={bar.id}
                       className={`tryout-bar ${bar.barClass}`}
                       style={{ left: `${bar.leftPct}%`, height: `${bar.heightPx}px` }}
-                      title={`${bar.title} (${bar.dateLabel}) — TWK ${bar.twkScore}, TIU ${bar.tiuScore}, TKP ${bar.tkpScore} | Total ${bar.score}/550`}
+                      title={`${bar.platform ? `[${bar.platform}] ` : ''}${bar.title} (${bar.dateLabel}) — TWK ${bar.twkScore}, TIU ${bar.tiuScore}, TKP ${bar.tkpScore} | Total ${bar.score}/550 · ${bar.passed ? 'Lolos PG' : 'Belum lolos PG'}`}
                     >
                       <span className="tryout-val">{bar.score}</span>
                       <span className="tryout-date">{bar.dateLabel}</span>
@@ -520,7 +525,11 @@ export default function DashboardView({
 
             <p className="t-14 muted">
               {latestTryout
-                ? `${latestTryout.title} — Total ${latestTryout.totalScore} / ${latestTryout.maxScore}.`
+                ? `${latestTryout.title}${
+                    latestTryout.source === 'external'
+                      ? ` (${latestTryout.platform || 'Eksternal'})`
+                      : ''
+                  } — Total ${latestTryout.totalScore} / ${latestTryout.maxScore}.`
                 : 'Kerjakan simulasi Try Out untuk melihat pemetaan skor TWK, TIU, dan TKP.'}
             </p>
             <button
@@ -690,11 +699,13 @@ export default function DashboardView({
           <div className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-4">
               <span className="t-14 tabular">
-                {latestBook
-                  ? `${latestBook.title}, halaman ${latestBook.currentPage || 1} dari ${
-                      latestBook.totalPages || 1
-                    }`
-                  : 'Belum ada modul PDF atau Markdown di perpustakaan'}
+                {latestAnyQuiz
+                  ? `${latestAnyQuiz.title}${
+                      latestAnyQuiz.source === 'external' && latestAnyQuiz.platform
+                        ? ` (${latestAnyQuiz.platform})`
+                        : ''
+                    }: ${latestAnyQuiz.totalScore} dari ${latestAnyQuiz.maxScore}`
+                  : 'Belum ada riwayat kuis atau Try Out selesai'}
               </span>
               <button
                 type="button"

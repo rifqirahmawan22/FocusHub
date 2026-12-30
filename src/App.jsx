@@ -256,6 +256,7 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         targets={targets}
         customApiKey={customApiKey}
+        quizHistory={quizHistory}
       />
     </>
   );

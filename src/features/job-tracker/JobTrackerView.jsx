@@ -1,9 +1,11 @@
 import React, { useState, useMemo, useEffect, useCallback, Fragment } from 'react';
 import { DndContext, PointerSensor, useSensor, useSensors, useDroppable, useDraggable, DragOverlay } from '@dnd-kit/core';
 import { GripVertical } from 'lucide-react';
-import { db } from '../../db/database';
+import { db, recordStreakActivity } from '../../db/database';
 import { formatRelativeDays, getDaysRemaining, toDateKey } from '../../utils/dateUtils';
 import './jobTracker.css';
+import JobSourcesView from './JobSourcesView';
+import JobTable from './JobTable';
 
 const COLUMNS = [
   { id: 'applied', label: 'Applied', step: 1 },
@@ -12,7 +14,7 @@ const COLUMNS = [
   { id: 'offering', label: 'Offering', step: 4 },
   { id: 'rejected', label: 'Ditolak', step: 0 },
 ];
-const PORTALS = ['LinkedIn', 'JobStreet', 'Kalibrr', 'Glints', 'Karirhub', 'Tech in Asia', 'Company Web'];
+const PORTALS = ['LinkedIn', 'JobStreet', 'Kalibrr', 'Glints', 'Karirhub', 'Indeed' ,'Tech in Asia', 'Company Web'];
 const today = () => new Date().toISOString().split('T')[0];
 const emptyForm = () => ({ company: '', position: 'QA Engineer', portal: 'LinkedIn', status: 'applied', appliedDate: today(), nextDate: '', jobUrl: '', notes: '' });
 const fmt = (s, opts) => new Date(`${s}T00:00:00`).toLocaleDateString('id-ID', opts);
@@ -251,7 +253,10 @@ export default function JobTrackerView({ jobs = [], quickAddTrigger = 0, onClear
       updatedAt: new Date().toISOString(),
     };
     if (form.id) await db.jobs.update(form.id, payload);
-    else await db.jobs.add(payload);
+    else {
+      await db.jobs.add(payload);
+      await recordStreakActivity({ source: 'job' });
+    }
     close();
   };
 
@@ -269,6 +274,14 @@ export default function JobTrackerView({ jobs = [], quickAddTrigger = 0, onClear
     const job = jobs.find((j) => j.id === Number(active.id));
     if (job && job.status !== over.id && COLUMNS.some((c) => c.id === over.id)) await moveStage(job.id, over.id);
   };
+
+  const tabs = (
+  <div role="tablist" aria-label="Tampilan lamaran">
+    {[['kanban', 'Papan'], ['table', 'Tabel'], ['sources', 'Sumber Loker']].map(([id, label]) => (
+      <button key={id} type="button" role="tab" aria-selected={viewMode === id} onClick={() => setViewMode(id)}>{label}</button>
+    ))}
+  </div>
+);
 
   return (
     <>
@@ -294,22 +307,20 @@ export default function JobTrackerView({ jobs = [], quickAddTrigger = 0, onClear
       </section>
 
       <div className="job-main">
-        <div className="job-tabs">
-          <div role="tablist" aria-label="Tampilan lamaran">
-            {[['kanban', 'Papan'], ['table', 'Tabel']].map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={viewMode === id} onClick={() => setViewMode(id)}>{label}</button>
-            ))}
+          {viewMode !== 'sources' && (
+          <div className="job-tabs">
+            {tabs}
+            <div>
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari perusahaan atau posisi" aria-label="Cari perusahaan atau posisi" />
+              <select value={portalFilter} onChange={(e) => setPortalFilter(e.target.value)} aria-label="Filter portal">
+                <option value="ALL">Semua portal</option>
+                {portals.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
           </div>
-          <div>
-            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari perusahaan atau posisi" aria-label="Cari perusahaan atau posisi" />
-            <select value={portalFilter} onChange={(e) => setPortalFilter(e.target.value)} aria-label="Filter portal">
-              <option value="ALL">Semua portal</option>
-              {portals.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </div>
-        </div>
+        )}
 
-        {viewMode === 'kanban' ? (
+        {viewMode === 'sources' ? (<JobSourcesView tabs={tabs} />) : viewMode === 'kanban' ? (
           <DndContext sensors={sensors} onDragStart={(e) => setDragging(e.active.data.current?.job || null)} onDragEnd={dragEnd} onDragCancel={() => setDragging(null)}>
             <div className="job-board">
               {COLUMNS.map((col) => (
@@ -327,29 +338,10 @@ export default function JobTrackerView({ jobs = [], quickAddTrigger = 0, onClear
             </DragOverlay>
           </DndContext>
         ) : (
-          <div className="job-table">
-            <table>
-              <thead>
-                <tr>{['Perusahaan', 'Posisi', 'Portal', 'Tanggal apply', 'Tahap', 'Catatan'].map((h) => <th key={h}>{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {filtered.map((job) => (
-                  <tr key={job.id} onClick={() => openEdit(job)}>
-                    <td><button type="button" className="job-company">{job.company}</button></td>
-                    <td>{job.position}</td>
-                    <td>{job.portal}</td>
-                    <td className="tabular">{job.appliedDate}</td>
-                    <td>{labelOf(job.status)}</td>
-                    <td className="job-cell-note">{job.notes || '-'}</td>
-                  </tr>
-                ))}
-                {filtered.length === 0 && <tr><td colSpan={6} className="muted">Belum ada data lamaran yang cocok.</td></tr>}
-              </tbody>
-            </table>
-          </div>
+          <JobTable jobs={filtered} onEdit={openEdit} onMove={moveStage} />
         )}
 
-        <Lintasan jobs={jobs} next={next} />
+        {viewMode !== 'sources' && <Lintasan jobs={jobs} next={next} />}
       </div>
 
       {drawer && <Drawer initial={drawer} onClose={close} onSave={save} onDelete={remove} />}

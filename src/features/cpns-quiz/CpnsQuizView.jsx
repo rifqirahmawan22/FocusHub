@@ -130,6 +130,10 @@ export default function CpnsQuizView({
     () => quizHistory.filter((h) => isTryoutPacket(h)),
     [quizHistory]
   );
+  const repeatableTryouts = useMemo(
+  () => tryouts.filter((t) => t.source !== 'external'),
+  [tryouts]
+);
 
   // Gabungkan paket Try Out di db.quizzes dan riwayat Try Out lama tanpa duplikasi
   const { tryoutBankItems, otherBankItems, tryoutBankTitleBySig, nextTryoutBankNumber } =
@@ -766,9 +770,14 @@ export default function CpnsQuizView({
                         const pct = Math.min(100, Math.max(10, Math.round((item.totalScore / 550) * 100)));
                         const heightPx = Math.round((pct / 100) * 110);
                         const leftPct = 10 + idx * 11;
-                        const passed = item.totalScore >= 311;
+                        const passed =
+                          typeof item.isPassedPG === 'boolean'
+                            ? item.isPassedPG
+                            : item.totalScore >= 311;
                         const isLast = idx === arr.length - 1;
                         const dateLabel = formatShortDateId(item.createdAt);
+                        const platformTag =
+                          item.source === 'external' && item.platform ? `[${item.platform}] ` : '';
                         return (
                           <div
                             key={item.id}
@@ -776,7 +785,7 @@ export default function CpnsQuizView({
                               !passed ? 'hatched' : isLast ? 'solid' : 'mid'
                             }`}
                             style={{ left: `${leftPct}%`, height: `${heightPx}px` }}
-                            title={`${item.title} · ${dateLabel} — TWK ${item.twkScore}, TIU ${item.tiuScore}, TKP ${item.tkpScore}`}
+                            title={`${platformTag}${item.title} · ${dateLabel} — TWK ${item.twkScore}, TIU ${item.tiuScore}, TKP ${item.tkpScore} (${passed ? 'Lolos PG' : 'Belum lolos PG'})`}
                           >
                             <span className="tryout-val">{item.totalScore}</span>
                             <span className="tryout-date">{dateLabel}</span>
@@ -829,13 +838,18 @@ export default function CpnsQuizView({
                           </tr>
                         </thead>
                         <tbody className="tabular text-sm">
-                          {tryouts.slice(0, 6).map((t) => (
+                          {tryouts.slice(0, 8).map((t) => (
                             <tr key={t.id}>
                               <td className="py-2.5 pr-3 muted border-b border-hairline whitespace-nowrap">
                                 {formatShortDateId(t.createdAt)}
                               </td>
                               <td className="py-2.5 pr-3 border-b border-hairline font-medium">
                                 {t.title}
+                                {t.source === 'external' && (
+                                  <span className="ml-2 t-12 muted font-normal">
+                                    ({t.platform || 'Eksternal'})
+                                  </span>
+                                )}
                               </td>
                               <td className="py-2.5 pr-3 border-b border-hairline">{t.twkScore}</td>
                               <td className="py-2.5 pr-3 border-b border-hairline">{t.tiuScore}</td>
@@ -1381,14 +1395,16 @@ export default function CpnsQuizView({
                         item.maxScore > 0
                           ? Math.min(100, Math.round((item.totalScore / item.maxScore) * 100))
                           : 0;
-                      const qs = safeParseJson(item.questionsJson, []);
+                      const isExternal = item.source === 'external';
+                      const qs = isExternal ? [] : safeParseJson(item.questionsJson, []);
                       const twkN = qs.filter((q) => (q?.subtes || q?.category) === 'TWK').length;
                       const tiuN = qs.filter((q) => (q?.subtes || q?.category) === 'TIU').length;
                       const tkpN = qs.filter((q) => (q?.subtes || q?.category) === 'TKP').length;
-                      const pgScore =
-                        (twkN > 0 ? Math.round((twkN * 5 * 65) / 150) : 0) +
-                        (tiuN > 0 ? Math.round((tiuN * 5 * 80) / 175) : 0) +
-                        (tkpN > 0 ? Math.round((tkpN * 5 * 166) / 225) : 0);
+                      const pgScore = isExternal
+                        ? 311
+                        : (twkN > 0 ? Math.round((twkN * 5 * 65) / 150) : 0) +
+                          (tiuN > 0 ? Math.round((tiuN * 5 * 80) / 175) : 0) +
+                          (tkpN > 0 ? Math.round((tkpN * 5 * 166) / 225) : 0);
                       const tickPct =
                         item.maxScore > 0 ? Math.round((pgScore / item.maxScore) * 100) : 56.55;
 
@@ -1403,6 +1419,11 @@ export default function CpnsQuizView({
                           </td>
                           <td className="py-4 pr-3 font-semibold border-b border-hairline">
                             {item.title}
+                            {isExternal && (
+                              <span className="ml-2 t-12 muted font-normal">
+                                ({item.platform || 'Eksternal'})
+                              </span>
+                            )}
                           </td>
                           <td className="py-4 pr-3 border-b border-hairline">
                             <div className="flex flex-col gap-1.5 w-[120px]">
@@ -1424,13 +1445,13 @@ export default function CpnsQuizView({
                             </div>
                           </td>
                           <td className="py-4 pr-3 border-b border-hairline">
-                            {item.twkScore || '—'}
+                            {isExternal ? item.twkScore : item.twkScore || '—'}
                           </td>
                           <td className="py-4 pr-3 border-b border-hairline">
-                            {item.tiuScore || '—'}
+                            {isExternal ? item.tiuScore : item.tiuScore || '—'}
                           </td>
                           <td className="py-4 pr-3 border-b border-hairline">
-                            {item.tkpScore || '—'}
+                            {isExternal ? item.tkpScore : item.tkpScore || '—'}
                           </td>
                           <td className="py-4 pr-3 border-b border-hairline whitespace-nowrap">
                             <span className="inline-flex items-center gap-2">
@@ -1453,20 +1474,26 @@ export default function CpnsQuizView({
                           </td>
                           <td className="py-4 border-b border-hairline text-right whitespace-nowrap">
                             <div className="inline-flex items-center justify-end gap-3.5">
-                              <button
-                                type="button"
-                                onClick={() => openHistoryEvaluation(item)}
-                                className="text-link"
-                              >
-                                Pembahasan
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => restartFromHistory(item)}
-                                className="text-link"
-                              >
-                                Ulangi latihan
-                              </button>
+                              {isExternal ? (
+                                <span className="t-12 muted">Input manual</span>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openHistoryEvaluation(item)}
+                                    className="text-link"
+                                  >
+                                    Pembahasan
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => restartFromHistory(item)}
+                                    className="text-link"
+                                  >
+                                    Ulangi latihan
+                                  </button>
+                                </>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleDeleteHistory(item)}

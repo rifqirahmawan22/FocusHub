@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check } from 'lucide-react';
-import { db } from '../../db/database';
+import { db, recordStreakActivity } from '../../db/database';
 import { formatRelativeDays, getDaysRemaining, formatTargetDate } from '../../utils/dateUtils';
 import './qaRoadmap.css';
 
@@ -50,6 +50,7 @@ export default function QaRoadmapView({ qaTopics = [], qaLogs = [], onTriggerFoc
   const toggle = async (topic) => {
     pin(topic.moduleOrder, true);
     await db.qaTopics.update(topic.id, { completed: !topic.completed, updatedAt: new Date().toISOString() });
+      if (!topic.completed) await recordStreakActivity({ source: 'qa' });
   };
 
   const openForm = () => {
@@ -68,6 +69,7 @@ export default function QaRoadmapView({ qaTopics = [], qaLogs = [], onTriggerFoc
       codeSnippet: form.snippet.trim(),
       createdAt: new Date().toISOString(),
     });
+    await recordStreakActivity({ source: 'qa' });
     setForm((f) => ({ ...EMPTY, type: f.type }));
     setShowForm(false);
   };
